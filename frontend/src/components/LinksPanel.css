@@ -1,0 +1,125 @@
+/* Links card in the details sidebar. Shares .kd-icon-button, .kd-state and .kd-delete
+   with KeyDatesPanel.css. */
+
+.ln {
+  padding: 22px 22px 20px;
+}
+
+.ln-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ln-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ln-list:empty {
+  display: none;
+}
+
+.ln-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.ln-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.ln-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--brand-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.ln-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ln-label {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ln-label:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ln-host {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ln-actions {
+  display: flex;
+}
+
+.ln-actions .kd-icon-button {
+  width: 30px;
+  height: 30px;
+}
+
+.ln-empty {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ---------- Form ---------- */
+
+.ln-item-editing {
+  padding: 10px 0;
+}
+
+.ln-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--mist);
+}
+
+.ln-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ln-form-actions .details-cancel,
+.ln-form-actions .details-save {
+  flex: 1;
+  padding: 0 12px;
+}
+
+.ln-delete {
+  flex-basis: 100%;
+  margin: 0;
+}

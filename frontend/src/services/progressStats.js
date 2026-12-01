@@ -194,15 +194,23 @@ export function openAgesByStage(applications, now = new Date()) {
   })
 }
 
-// For applications with a deadline: how many days before it they were added.
+// For applications with an "Application deadline" key date: how many days before it they
+// were added. With more than one, the earliest counts. items: every key date (ApplicationItem[]).
 export const LAST_MINUTE_DAYS = 3
+export const APPLICATION_DEADLINE_TYPE = 'application_deadline'
 
-export function deadlineLead(applications) {
+export function deadlineLead(applications, items = []) {
+  const deadlines = new Map()
+  for (const item of items) {
+    if (item.type !== APPLICATION_DEADLINE_TYPE) continue
+    const current = deadlines.get(item.applicationId)
+    if (!current || item.dueDate < current) deadlines.set(item.applicationId, item.dueDate)
+  }
   const leads = applications
-    .filter((application) => application.deadline && time(application.createdAt) !== null)
+    .filter((application) => deadlines.has(application.id) && time(application.createdAt) !== null)
     .map((application) => {
       const added = fromDateKey(toDateKey(new Date(application.createdAt)))
-      return Math.round((fromDateKey(application.deadline) - added) / DAY_MS)
+      return Math.round((fromDateKey(deadlines.get(application.id)) - added) / DAY_MS)
     })
   return {
     count: leads.length,

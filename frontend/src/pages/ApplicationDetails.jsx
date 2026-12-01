@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import KeyDatesPanel from '../components/KeyDatesPanel.jsx'
+import LinksPanel from '../components/LinksPanel.jsx'
 import ResumeVersionField from '../components/ResumeVersionField.jsx'
-import { daysAgo, formatDate, formatShortDate } from '../lib/formatDate.js'
-import { ApplicationStatus, CLOSED_STATUSES, STATUS_STAGES, statusSlug } from '../models/Application.js'
+import { daysAgo, formatShortDate } from '../lib/formatDate.js'
+import { ApplicationStatus, STATUS_STAGES, statusSlug } from '../models/Application.js'
 import { MAX_NOTES_LENGTH } from '../services/applicationService.js'
+import { countdown, datePromptFor, nextItem } from '../services/keyDates.js'
 import { nextStage, nextStepFor } from '../services/nextStep.js'
-import { daysUntil } from '../services/overviewStats.js'
 import '../components/FormFields.css'
 import '../components/StepTrack.css'
 import './ApplicationDetails.css'
@@ -32,18 +35,12 @@ function Message({ message, className }) {
   )
 }
 
-// "Today", "Tomorrow", "In 7 days", "3 days ago".
-function deadlineText(days) {
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days > 1) return `In ${days} days`
-  return days === -1 ? 'Yesterday' : `${-days} days ago`
-}
-
 // UI layer: the route passes in an Application model, what happens on back, and how to
 // save notes, status, and details (onSaveNotes, onUpdateStatus, onUpdateDetails resolve to
 // { success, application, error }). resumeVersions feed the resume dropdown in the editor.
 // onDelete resolves to { success, error }; on success the route navigates away.
+// keyDates and links each carry their list (null while loading), a load error, and
+// handlers that resolve to { success, error }: see KeyDatesPanel and LinksPanel.
 function ApplicationDetails({
   application,
   resumeVersions = [],
@@ -53,9 +50,10 @@ function ApplicationDetails({
   onUpdateStatus,
   onUpdateDetails,
   onDelete,
+  keyDates,
+  links,
 }) {
-  const { company, position, status, deadline, notes, jobLink, resumeVersion, createdAt } =
-    application
+  const { company, position, status, notes, jobLink, resumeVersion, createdAt } = application
   const [now] = useState(() => new Date())
 
   // Progress: saved as soon as a stage is clicked.
@@ -71,6 +69,20 @@ function ApplicationDetails({
     setStatusMessage(
       result.success ? { text: `Moved to ${next}.`, ok: true } : { text: result.error, ok: false },
     )
+    if (result.success) {
+      // Moving to Interview asks "When is the interview?", unless one is already on the list.
+      const prompt = datePromptFor(next)
+      const alreadyListed = keyDates.items?.some((item) => !item.done && item.type === prompt?.type)
+      setDatePrompt(prompt && !alreadyListed ? prompt : null)
+    }
+  }
+
+  // "When is the interview?" after a stage change, and the request that opens the add form.
+  const [datePrompt, setDatePrompt] = useState(null)
+  const [addDateRequest, setAddDateRequest] = useState(null)
+  const answerDatePrompt = () => {
+    setAddDateRequest({ type: datePrompt.type })
+    setDatePrompt(null)
   }
 
   // Details editor: shown above the page's columns while open.
@@ -83,12 +95,17 @@ function ApplicationDetails({
     setForm({
       company,
       position,
-      deadline: deadline ?? '',
       jobLink: jobLink ?? '',
       resumeVersion: resumeVersion ?? '',
     })
     setDetailsMessage(null)
     setEditing(true)
+  }
+
+  // From the Links card: the job posting is edited with the other details at the top.
+  const editJobLink = () => {
+    if (!editing) startEditingDetails()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const setField = (key) => (value) => setForm((current) => ({ ...current, [key]: value }))
@@ -159,10 +176,8 @@ function ApplicationDetails({
   const closed = stageIndex < 0
   const upcoming = nextStage(status)
   const advice = nextStepFor(application, now)
-  const deadlineDays = deadline ? daysUntil(deadline, now) : null
-  const deadlineSoon =
-    deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 7 && !CLOSED_STATUSES.has(status)
-  const host = application.getJobLinkHost()
+  const upNext = keyDates.items ? nextItem(keyDates.items, now) : null
+  const upNextBadge = upNext ? countdown(upNext, now) : null
 
   return (
     <section className="dt">
@@ -175,12 +190,24 @@ function ApplicationDetails({
           {company.trim().charAt(0).toUpperCase() || '?'}
         </span>
         <div className="dt-heading">
-          <h1 className="dt-title">{company}</h1>
+          {/* The "Up next" pill sits beside the name so it doesn't add height to the header. */}
+          <div className="dt-title-row">
+            <h1 className="dt-title">{company}</h1>
+            {upNext && (
+              <a className={`dt-upnext is-${upNextBadge.tone}`} href="#key-dates">
+                <Icon name="calendar_month" size={16} />
+                <span>
+                  Up next: <strong>{upNext.displayTitle}</strong>
+                </span>
+                <span className="dt-upnext-when">{upNextBadge.text}</span>
+              </a>
+            )}
+          </div>
           <p className="dt-position">{position}</p>
         </div>
         {!editing && (
           <button type="button" className="dt-button" onClick={startEditingDetails}>
-            <PencilIcon />
+            <Icon name="edit" size={16} />
             Edit details
           </button>
         )}
@@ -211,18 +238,6 @@ function ApplicationDetails({
                 required
               />
             </div>
-            <div className="field">
-              <label htmlFor="edit-deadline">
-                Deadline <span className="field-optional">Optional</span>
-              </label>
-              <input
-                id="edit-deadline"
-                type="date"
-                value={form.deadline}
-                className={form.deadline ? undefined : 'is-empty'}
-                onChange={(event) => setField('deadline')(event.target.value)}
-              />
-            </div>
             <ResumeVersionField
               id="edit-resume"
               versions={resumeVersions}
@@ -235,7 +250,7 @@ function ApplicationDetails({
                 Job posting link <span className="field-optional">Optional</span>
               </label>
               <div className="input-icon">
-                <LinkIcon />
+                <Icon name="link" size={18} />
                 <input
                   id="edit-job-link"
                   type="text"
@@ -332,6 +347,25 @@ function ApplicationDetails({
                 ))}
               <Message message={statusMessage} className="details-message" />
             </div>
+
+            {datePrompt && (
+              <div className="dt-date-prompt" role="status">
+                <Icon name="calendar_month" size={18} />
+                <span className="dt-date-prompt-text">{datePrompt.question}</span>
+                <button type="button" className="dt-date-prompt-add" onClick={answerDatePrompt}>
+                  Add the date
+                </button>
+                <button
+                  type="button"
+                  className="kd-icon-button dt-date-prompt-dismiss"
+                  onClick={() => setDatePrompt(null)}
+                  title="Not now"
+                >
+                  <Icon name="close" size={16} />
+                  <span className="visually-hidden">Not now</span>
+                </button>
+              </div>
+            )}
           </section>
 
           <section className="dt-next" aria-labelledby="next-step-title">
@@ -346,6 +380,17 @@ function ApplicationDetails({
             </ul>
           </section>
 
+          <KeyDatesPanel
+            items={keyDates.items}
+            error={keyDates.error}
+            now={now}
+            addRequest={addDateRequest}
+            onAdd={keyDates.onAdd}
+            onUpdate={keyDates.onUpdate}
+            onSetDone={keyDates.onSetDone}
+            onDelete={keyDates.onDelete}
+          />
+
           <section className="dt-panel notes-card" aria-labelledby="notes-title">
             <header className="notes-card-header">
               <h2 id="notes-title" className="dt-panel-title">
@@ -353,7 +398,7 @@ function ApplicationDetails({
               </h2>
               {!editingNotes && notes && (
                 <button type="button" className="dt-button dt-button-small" onClick={startEditingNotes}>
-                  <PencilIcon />
+                  <Icon name="edit" size={16} />
                   Edit
                 </button>
               )}
@@ -424,35 +469,21 @@ function ApplicationDetails({
                 )}
               </div>
               <div>
-                <dt>Deadline</dt>
-                {deadline ? (
-                  <>
-                    <dd className="dt-fact num">{formatDate(deadline, { month: 'short' })}</dd>
-                    <dd className={`dt-fact-sub${deadlineSoon ? ' is-soon' : ''}`}>{deadlineText(deadlineDays)}</dd>
-                  </>
-                ) : (
-                  <dd className="dt-fact is-empty">No deadline</dd>
-                )}
-              </div>
-              <div>
                 <dt>Resume version</dt>
                 <dd className={`dt-fact${resumeVersion ? '' : ' is-empty'}`}>{resumeVersion || 'Not recorded'}</dd>
               </div>
-              <div>
-                <dt>Job posting</dt>
-                {jobLink ? (
-                  <dd>
-                    <a className="dt-posting" href={application.getSafeJobLink()} target="_blank" rel="noopener noreferrer">
-                      <ExternalIcon />
-                      Open {host} posting
-                    </a>
-                  </dd>
-                ) : (
-                  <dd className="dt-fact is-empty">No link saved</dd>
-                )}
-              </div>
             </dl>
           </section>
+
+          <LinksPanel
+            jobLink={jobLink}
+            links={links.items}
+            error={links.error}
+            onAdd={links.onAdd}
+            onUpdate={links.onUpdate}
+            onDelete={links.onDelete}
+            onEditJobLink={editJobLink}
+          />
 
           <section className="dt-danger" aria-label="Delete application">
             {confirmingDelete ? (
@@ -497,7 +528,7 @@ function ApplicationDetails({
                   setConfirmingDelete(true)
                 }}
               >
-                <TrashIcon />
+                <Icon name="delete" size={18} />
                 Delete application
               </button>
             )}
@@ -510,44 +541,6 @@ function ApplicationDetails({
         </aside>
       </div>
     </section>
-  )
-}
-
-function PencilIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-    </svg>
-  )
-}
-
-function ExternalIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-    </svg>
-  )
-}
-
-function TrashIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
-    </svg>
-  )
-}
-
-function LinkIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7" />
-      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7" />
-    </svg>
   )
 }
 

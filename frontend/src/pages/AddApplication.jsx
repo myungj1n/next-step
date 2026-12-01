@@ -1,33 +1,75 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import KeyDateForm from '../components/KeyDateForm.jsx'
+import { DateBlock } from '../components/KeyDatesPanel.jsx'
+import LinkForm from '../components/LinkForm.jsx'
 import ResumeVersionField from '../components/ResumeVersionField.jsx'
 import StagePicker from '../components/StagePicker.jsx'
 import StepTrack from '../components/StepTrack.jsx'
-import { formatDate } from '../lib/formatDate.js'
+import { fromDateKey } from '../lib/dateKeys.js'
+import { hostOf } from '../lib/url.js'
 import { ApplicationStatus, statusSlug } from '../models/Application.js'
+import { ApplicationItem } from '../models/ApplicationItem.js'
+import { ApplicationLink } from '../models/ApplicationLink.js'
 import { MAX_NOTES_LENGTH } from '../services/applicationService.js'
+import { compareItems, emptyKeyDateForm, whenText } from '../services/keyDates.js'
 import '../components/FormFields.css'
+import '../components/KeyDatesPanel.css'
+import '../components/LinksPanel.css'
 import './AddApplication.css'
 
-// "https://careers.google.com/jobs/123" -> "careers.google.com"
-function linkHost(link) {
-  const trimmed = link.trim()
-  if (!trimmed) return ''
-  try {
-    return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`).host.replace(/^www\./, '')
-  } catch {
-    return trimmed
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+// Key dates and links added here are drafts until the application is saved. Each keeps the
+// form it came from (to edit it again) and a model built from the checked fields (to show it).
+function useDrafts(validate, toModel) {
+  const [drafts, setDrafts] = useState([])
+  // null, 'new', or the id of the draft being edited.
+  const [editing, setEditing] = useState(null)
+  const nextId = useRef(1)
+
+  const save = (form) => {
+    const { fields, error } = validate(form)
+    if (error) return { success: false, error }
+    const id = editing === 'new' ? `draft-${nextId.current++}` : editing
+    const draft = { id, form, model: toModel(id, fields) }
+    setDrafts((current) =>
+      editing === 'new' ? [...current, draft] : current.map((existing) => (existing.id === id ? draft : existing)),
+    )
+    setEditing(null)
+    return { success: true, error: null }
   }
+
+  const remove = (id) => {
+    setDrafts((current) => current.filter((draft) => draft.id !== id))
+    if (editing === id) setEditing(null)
+  }
+
+  return { drafts, editing, setEditing, save, remove }
 }
 
 // UI layer: collects the details and hands them to the route. Validation and saving
 // happen in ApplicationService; its error comes back as result.error.
 // resumeVersions: [{ name, count }] from earlier applications, most recent first.
-function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, onSubmit, onCancel }) {
+// onValidateKeyDate / onValidateLink check a draft as it's added: { fields } or { error }.
+function AddApplication({
+  resumeVersions = [],
+  resumeVersionsLoading = false,
+  onSubmit,
+  onCancel,
+  onValidateKeyDate,
+  onValidateLink,
+}) {
+  const [now] = useState(() => new Date())
   const [company, setCompany] = useState('')
   const [position, setPosition] = useState('')
   const [status, setStatus] = useState(ApplicationStatus.APPLIED)
-  const [deadline, setDeadline] = useState('')
   const [jobLink, setJobLink] = useState('')
+  const keyDates = useDrafts(onValidateKeyDate, (id, fields) => new ApplicationItem({ id, ...fields }))
+  const links = useDrafts(onValidateLink, (id, fields) => new ApplicationLink({ id, ...fields }))
+  // Key dates start folded away: many arrive after applying.
+  const [keyDatesOpen, setKeyDatesOpen] = useState(false)
+  const keyDatesPanelId = useId()
   // null until the student picks: until then the most recent version is the default.
   const [pickedResume, setPickedResume] = useState(null)
   const [notes, setNotes] = useState('')
@@ -39,14 +81,38 @@ function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, on
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    // An open key date or link form hasn't been added yet, so it would be lost.
+    if (keyDates.editing || links.editing) {
+      setError(
+        `Add or cancel the ${keyDates.editing ? 'key date' : 'link'} you're working on first, so nothing is lost.`,
+      )
+      return
+    }
     setSaving(true)
 
-    const result = await onSubmit({ company, position, status, deadline, jobLink, resumeVersion, notes })
+    const result = await onSubmit({
+      company,
+      position,
+      status,
+      jobLink,
+      resumeVersion,
+      notes,
+      keyDates: keyDates.drafts.map((draft) => draft.form),
+      links: links.drafts.map((draft) => draft.form),
+    })
     setSaving(false)
     if (!result.success) setError(result.error)
   }
 
-  const host = linkHost(jobLink)
+  const host = hostOf(jobLink)
+  const sortedDates = [...keyDates.drafts].sort((a, b) => compareItems(a.model, b.model))
+  const firstDate = sortedDates[0]?.model
+
+  // Opening Key dates with nothing added yet goes straight to the form.
+  const toggleKeyDates = () => {
+    if (!keyDatesOpen && keyDates.drafts.length === 0 && !keyDates.editing) keyDates.setEditing('new')
+    setKeyDatesOpen((open) => !open)
+  }
 
   return (
     <section className="add">
@@ -98,52 +164,178 @@ function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, on
           </fieldset>
 
           <fieldset className="add-section">
-            <legend className="add-section-title">Details</legend>
-            <div className="field-grid">
-              <div className="field">
-                <label htmlFor="deadline">
-                  Deadline <span className="field-optional">Optional</span>
-                </label>
-                <input
-                  id="deadline"
-                  type="date"
-                  value={deadline}
-                  className={deadline ? undefined : 'is-empty'}
-                  onChange={(event) => setDeadline(event.target.value)}
-                  aria-describedby="deadline-hint"
+            <legend className="add-section-title">Resume</legend>
+            <ResumeVersionField
+              versions={resumeVersions}
+              loading={resumeVersionsLoading}
+              value={resumeVersion}
+              onChange={setPickedResume}
+            />
+          </fieldset>
+
+          {/* Folded by default: assessments and interviews often come weeks after applying. */}
+          <fieldset className="add-section add-fold">
+            <legend className="visually-hidden">Key dates</legend>
+            <button
+              type="button"
+              className="add-fold-toggle"
+              aria-expanded={keyDatesOpen}
+              aria-controls={keyDatesPanelId}
+              onClick={toggleKeyDates}
+            >
+              <span className="add-fold-text">
+                <span className="add-fold-title">
+                  Key dates <span className="field-optional">Optional</span>
+                </span>
+                <span className="add-fold-sub">
+                  Assessments, interviews, and deadlines. Many arrive after you apply, so you can add them later too.
+                </span>
+              </span>
+              {keyDates.drafts.length > 0 && (
+                <span className="add-fold-count">{keyDates.drafts.length} added</span>
+              )}
+              <Icon name="keyboard_arrow_down" size={22} className="add-fold-chevron" />
+            </button>
+
+            <div id={keyDatesPanelId} className="add-fold-body" hidden={!keyDatesOpen}>
+              {sortedDates.length > 0 && (
+                <ul className="kd-list add-drafts">
+                  {sortedDates.map(({ id, form, model }) =>
+                    keyDates.editing === id ? (
+                      <li key={id} className="kd-item-editing">
+                        <KeyDateForm
+                          embedded
+                          idPrefix={`add-kd-${id}`}
+                          initial={form}
+                          now={now}
+                          submitLabel="Update"
+                          onSubmit={keyDates.save}
+                          onCancel={() => keyDates.setEditing(null)}
+                        />
+                      </li>
+                    ) : (
+                      <li key={id} className="kd-item add-draft">
+                        <DateBlock dueDate={model.dueDate} />
+                        <div className="kd-body">
+                          <p className="kd-title">{model.displayTitle}</p>
+                          <p className="kd-meta">
+                            {model.title && <span>{model.typeLabel}</span>}
+                            <span>
+                              {fromDateKey(model.dueDate).toLocaleDateString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <span>{whenText(model)}</span>
+                          </p>
+                        </div>
+                        <DraftActions
+                          name={model.displayTitle}
+                          onEdit={() => keyDates.setEditing(id)}
+                          onRemove={() => keyDates.remove(id)}
+                        />
+                      </li>
+                    ),
+                  )}
+                </ul>
+              )}
+
+              {keyDates.editing === 'new' ? (
+                <KeyDateForm
+                  embedded
+                  idPrefix="add-kd-new"
+                  initial={emptyKeyDateForm()}
+                  now={now}
+                  onSubmit={keyDates.save}
+                  onCancel={() => {
+                    keyDates.setEditing(null)
+                    if (keyDates.drafts.length === 0) setKeyDatesOpen(false)
+                  }}
                 />
-                <p id="deadline-hint" className="field-hint">
-                  Shows up on your Overview calendar.
-                </p>
-              </div>
-
-              <ResumeVersionField
-                versions={resumeVersions}
-                loading={resumeVersionsLoading}
-                value={resumeVersion}
-                onChange={setPickedResume}
-              />
-
-              <div className="field field-wide">
-                <label htmlFor="job-link">
-                  Job posting link <span className="field-optional">Optional</span>
-                </label>
-                <div className="input-icon">
-                  <LinkIcon />
-                  <input
-                    id="job-link"
-                    type="text"
-                    inputMode="url"
-                    autoComplete="url"
-                    spellCheck={false}
-                    value={jobLink}
-                    onChange={(event) => setJobLink(event.target.value)}
-                    placeholder="careers.google.com/jobs/123"
-                  />
-                </div>
-                <p className="field-hint">Postings often come down after they close. Save it to reread before interviews.</p>
-              </div>
+              ) : (
+                <button type="button" className="add-more" onClick={() => keyDates.setEditing('new')}>
+                  <Icon name="add" size={18} />
+                  {keyDates.drafts.length ? 'Add another date' : 'Add a key date'}
+                </button>
+              )}
             </div>
+          </fieldset>
+
+          <fieldset className="add-section">
+            <legend className="add-section-title">Links</legend>
+            <div className="field">
+              <label htmlFor="job-link">
+                Job posting <span className="field-optional">Optional</span>
+              </label>
+              <div className="input-icon">
+                <Icon name="link" size={18} />
+                <input
+                  id="job-link"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  spellCheck={false}
+                  value={jobLink}
+                  onChange={(event) => setJobLink(event.target.value)}
+                  placeholder="careers.google.com/jobs/123"
+                />
+              </div>
+              <p className="field-hint">Postings often come down after they close. Save it to reread before interviews.</p>
+            </div>
+
+            {links.drafts.length > 0 && (
+              <ul className="ln-list add-links">
+                {links.drafts.map(({ id, form, model }) =>
+                  links.editing === id ? (
+                    <li key={id} className="ln-item-editing">
+                      <LinkForm
+                        embedded
+                        idPrefix={`add-ln-${id}`}
+                        initial={form}
+                        submitLabel="Update"
+                        onSubmit={links.save}
+                        onCancel={() => links.setEditing(null)}
+                      />
+                    </li>
+                  ) : (
+                    <li key={id} className="ln-item">
+                      <span className="ln-mark" aria-hidden="true">
+                        {model.displayLabel.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="ln-body">
+                        <span className="ln-label">{model.displayLabel}</span>
+                        <span className="ln-host">{model.host}</span>
+                      </div>
+                      <DraftActions
+                        name={model.displayLabel}
+                        onEdit={() => links.setEditing(id)}
+                        onRemove={() => links.remove(id)}
+                      />
+                    </li>
+                  ),
+                )}
+              </ul>
+            )}
+
+            {links.editing === 'new' ? (
+              <div className="add-link-form">
+                <LinkForm
+                  embedded
+                  idPrefix="add-ln-new"
+                  initial={{ url: '', label: '' }}
+                  submitLabel="Add link"
+                  onSubmit={links.save}
+                  onCancel={() => links.setEditing(null)}
+                />
+              </div>
+            ) : (
+              <button type="button" className="add-more" onClick={() => links.setEditing('new')}>
+                <Icon name="add" size={18} />
+                Add another link
+              </button>
+            )}
+            <p className="field-hint add-links-hint">Candidate portals, assessment links, anything you'll need again.</p>
           </fieldset>
 
           <fieldset className="add-section">
@@ -194,8 +386,18 @@ function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, on
 
             <dl className="add-card-facts">
               <div>
-                <dt>Deadline</dt>
-                <dd className={deadline ? undefined : 'is-empty'}>{deadline ? formatDate(deadline, { month: 'short' }) : 'None'}</dd>
+                <dt>Key dates</dt>
+                {firstDate ? (
+                  <dd>
+                    {firstDate.displayTitle},{' '}
+                    {fromDateKey(firstDate.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    {keyDates.drafts.length > 1 && (
+                      <span className="add-card-more"> +{keyDates.drafts.length - 1} more</span>
+                    )}
+                  </dd>
+                ) : (
+                  <dd className="is-empty">None yet</dd>
+                )}
               </div>
               <div>
                 <dt>Resume</dt>
@@ -204,8 +406,17 @@ function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, on
                 </dd>
               </div>
               <div className="add-card-wide">
-                <dt>Job link</dt>
-                <dd className={host ? 'add-card-link' : 'is-empty'}>{host || 'Not saved'}</dd>
+                <dt>Links</dt>
+                {host || links.drafts.length ? (
+                  <dd className="add-card-link">
+                    {host || plural(links.drafts.length, 'link')}
+                    {host && links.drafts.length > 0 && (
+                      <span className="add-card-more"> +{plural(links.drafts.length, 'more link')}</span>
+                    )}
+                  </dd>
+                ) : (
+                  <dd className="is-empty">Not saved</dd>
+                )}
               </div>
               {notes.trim() && (
                 <div className="add-card-wide">
@@ -221,13 +432,19 @@ function AddApplication({ resumeVersions = [], resumeVersionsLoading = false, on
   )
 }
 
-function LinkIcon() {
+// Edit and remove buttons for a draft key date or link.
+function DraftActions({ name, onEdit, onRemove }) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7" />
-      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7" />
-    </svg>
+    <div className="kd-actions">
+      <button type="button" className="kd-icon-button" onClick={onEdit} title="Edit">
+        <Icon name="edit" size={16} />
+        <span className="visually-hidden">Edit {name}</span>
+      </button>
+      <button type="button" className="kd-icon-button add-remove" onClick={onRemove} title="Remove">
+        <Icon name="delete" size={18} />
+        <span className="visually-hidden">Remove {name}</span>
+      </button>
+    </div>
   )
 }
 

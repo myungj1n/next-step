@@ -1,0 +1,335 @@
+/* Key dates card on the details page. Tokens come from .layout in index.css;
+   buttons and messages reuse the details page classes (dt-button, details-save...). */
+
+.kd-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kd-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.kd-state {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* ---------- List ---------- */
+
+.kd-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kd-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 14px 0;
+}
+
+.kd-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.kd-list > li:first-child {
+  padding-top: 2px;
+}
+
+.kd-check {
+  width: 20px;
+  height: 20px;
+  margin: 12px 0 0;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.kd-check:disabled {
+  cursor: wait;
+}
+
+/* Calendar-page style date: month over day. */
+.kd-dateblock {
+  display: grid;
+  justify-items: center;
+  width: 48px;
+  padding: 5px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--mist);
+  line-height: 1.1;
+}
+
+.kd-dateblock-month {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kd-dateblock-day {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.kd-body {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+/* Name and countdown on one line (the countdown wraps under a long name). */
+.kd-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.kd-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.kd-title-link {
+  text-decoration: none;
+}
+
+.kd-title-link:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.kd-title-link-icon {
+  margin-left: 5px;
+  vertical-align: -1px;
+  color: var(--muted);
+}
+
+.kd-title-link:hover .kd-title-link-icon {
+  color: var(--brand);
+}
+
+/* Edit sits at the top of the row, level with the name. */
+.kd-row-actions {
+  margin-top: -6px;
+}
+
+.kd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.kd-meta span + span::before {
+  content: '·';
+  margin-right: 10px;
+}
+
+.kd-notes {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kd-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--mist);
+  color: var(--muted);
+}
+
+.kd-badge.is-today,
+.kd-badge.is-soon {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.kd-badge.is-overdue {
+  background: #fef2f2;
+  color: var(--status-rejected);
+}
+
+.kd-badge.is-done {
+  background: #f0fdf4;
+  color: var(--status-offer);
+}
+
+.kd-item.is-done .kd-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.kd-item.is-done .kd-dateblock,
+.kd-item.is-past .kd-dateblock {
+  opacity: 0.6;
+}
+
+.kd-item.is-today .kd-dateblock {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.kd-item.is-overdue .kd-dateblock {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.kd-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.kd-icon-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.kd-icon-button:hover {
+  border-color: var(--line);
+  background: var(--mist);
+  color: var(--brand);
+}
+
+/* ---------- Completed ---------- */
+
+.kd-done {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.kd-done-toggle {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.kd-done-toggle:hover {
+  color: var(--brand);
+}
+
+/* ---------- Form ---------- */
+
+.kd-adding {
+  margin-bottom: 16px;
+}
+
+.kd-item-editing {
+  padding: 14px 0;
+}
+
+.kd-form {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--mist);
+}
+
+.kd-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kd-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.kd-chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.kd-chip.is-selected {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.kd-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.kd-delete {
+  margin-right: auto;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--status-rejected);
+  cursor: pointer;
+}
+
+.kd-delete:hover:not(:disabled) {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+/* ---------- Small screens ---------- */
+
+@container (max-width: 560px) {
+  .kd-form {
+    padding: 14px;
+  }
+
+  .kd-form-actions > button {
+    flex: 1;
+  }
+
+  .kd-delete {
+    flex-basis: 100%;
+  }
+}

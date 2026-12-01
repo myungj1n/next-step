@@ -1,31 +1,64 @@
-import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { useProfile } from '../hooks/useProfile.js'
+import { useReminders } from '../hooks/useReminders.js'
 import { signOut } from '../services/authService.js'
+import { displayNameFor, initialsFor } from '../services/profileService.js'
+import AccountMenu from './AccountMenu.jsx'
+import Icon from './Icon.jsx'
+import RemindersPanel from './RemindersPanel.jsx'
 
-// Sidebar items. Overview, Applications, and Progress are built; the rest are mock
-// placeholders for upcoming features (set `to` once their route exists).
+// Sidebar items. Overview, Applications, and Progress are built; AI Advisor is a mock
+// placeholder (set `to` once its route exists). Reminders live in the bell at the bottom.
 // Adding an application lives on the Applications page, not in the sidebar.
 const navItems = [
-  { label: 'Overview', to: '/overview', icon: 'grid' },
-  { label: 'Applications', to: '/applications', icon: 'list' },
-  { label: 'Progress', to: '/progress', icon: 'chart' },
-  { label: 'Reminders', icon: 'bell' },
-  { label: 'AI Advisor', icon: 'sparkle' },
+  { label: 'Overview', to: '/overview', icon: 'space_dashboard' },
+  { label: 'Applications', to: '/applications', icon: 'work' },
+  { label: 'Progress', to: '/progress', icon: 'monitoring' },
+  { label: 'AI Advisor', icon: 'wand_stars' },
 ]
 
-const iconPaths = {
-  grid: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
-  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
-  sparkle: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z',
+const COLLAPSED_KEY = 'nextstep.sidebarCollapsed'
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+const SHORTCUT = IS_MAC ? '⌘B' : 'Ctrl+B'
+
+// Remembers the collapsed sidebar per browser. Storage can be unavailable (private mode),
+// so failures just fall back to expanded.
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = useCallback(
+    () =>
+      setCollapsed((value) => {
+        try {
+          localStorage.setItem(COLLAPSED_KEY, value ? '0' : '1')
+        } catch {
+          // Not saved; it still toggles for this visit.
+        }
+        return !value
+      }),
+    [],
+  )
+  return [collapsed, toggle]
 }
 
-function NavIcon({ name }) {
-  return (
-    <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={iconPaths[name]} />
-    </svg>
-  )
+// ⌘B / Ctrl+B collapses and expands the sidebar from anywhere.
+function useToggleShortcut(toggle) {
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [toggle])
 }
 
 // Same logo mark as the landing page header.
@@ -39,20 +72,73 @@ function BrandMark() {
 
 // Shared sidebar navigation and page container for every screen.
 // Logging out needs no redirect here: RequireAuth sees the session end and sends the user to /login.
+// Pages get { user, profile, setProfile } from the outlet context.
 function Layout() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { user } = useOutletContext()
+  const [profile, setProfile] = useProfile()
+  const [collapsed, toggleCollapsed] = useCollapsed()
+  useToggleShortcut(toggleCollapsed)
+  const reminders = useReminders()
+  const [panelOpen, setPanelOpen] = useState(false)
+  const bellRef = useRef(null)
 
   // Applications stays active on its details and add pages.
   const isActive = (item) => pathname === item.to || pathname.startsWith(`${item.to}/`)
+  const displayName = displayNameFor(profile.name, user.email)
+  const initials = initialsFor(profile.name, user.email)
+  const unread = reminders.unreadCount
+
+  const openPanel = () => {
+    reminders.refresh()
+    setPanelOpen(true)
+  }
+
+  // Whatever was new when the panel was open counts as seen once it closes.
+  const { inbox, markRead } = reminders
+  const closePanel = useCallback(() => {
+    setPanelOpen(false)
+    const seen = inbox.filter((reminder) => reminder.unread).map((reminder) => reminder.key)
+    if (seen.length) markRead(seen)
+    bellRef.current?.focus()
+  }, [inbox, markRead])
 
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <Link to="/overview" className="brand">
-          <BrandMark />
-          Next Step
-        </Link>
+    <div className={`layout${collapsed ? ' is-collapsed' : ''}`}>
+      <aside id="sidebar" className="sidebar">
+        <div className="sidebar-header">
+          <Link to="/overview" className="brand" aria-label="Next Step, go to Overview" tabIndex={collapsed ? -1 : undefined}>
+            <BrandMark />
+            <span className="brand-name sidebar-label">Next Step</span>
+          </Link>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={toggleCollapsed}
+            aria-label="Collapse sidebar"
+            aria-controls="sidebar"
+            aria-expanded={!collapsed}
+            title={`Collapse sidebar (${SHORTCUT})`}
+            tabIndex={collapsed ? -1 : undefined}
+          >
+            <Icon name="left_panel_close" size={20} />
+          </button>
+          {collapsed && (
+            <button
+              type="button"
+              className="sidebar-expand"
+              onClick={toggleCollapsed}
+              aria-label="Expand sidebar"
+              aria-controls="sidebar"
+              aria-expanded="false"
+              title={`Expand sidebar (${SHORTCUT})`}
+            >
+              <Icon name="left_panel_open" size={20} />
+            </button>
+          )}
+        </div>
+
         <nav aria-label="Main">
           <ul className="nav-list">
             {navItems.map((item) => (
@@ -62,33 +148,76 @@ function Layout() {
                     to={item.to}
                     className={`nav-item${isActive(item) ? ' nav-item-active' : ''}`}
                     aria-current={isActive(item) ? 'page' : undefined}
+                    title={collapsed ? item.label : undefined}
                   >
-                    <NavIcon name={item.icon} />
-                    {item.label}
+                    {/* The selected page gets the solid version of its icon. */}
+                    <Icon name={item.icon} size={22} filled={isActive(item)} className="nav-icon" />
+                    <span className="nav-label sidebar-label">{item.label}</span>
                   </Link>
                 ) : (
-                  <span className="nav-item nav-item-disabled" aria-disabled="true">
-                    <NavIcon name={item.icon} />
-                    {item.label}
-                    <span className="nav-soon">Soon</span>
+                  <span
+                    className="nav-item nav-item-disabled"
+                    aria-disabled="true"
+                    title={collapsed ? `${item.label} (coming soon)` : undefined}
+                  >
+                    <Icon name={item.icon} size={22} className="nav-icon" />
+                    <span className="nav-label sidebar-label">
+                      {item.label}
+                      <span className="nav-soon">Soon</span>
+                    </span>
                   </span>
                 )}
               </li>
             ))}
           </ul>
         </nav>
+
+        {/* Same two rows in both states, so collapsing never rearranges them. */}
         <div className="sidebar-footer">
-          <p className="sidebar-user" title={user.email}>
-            {user.email}
-          </p>
-          <button type="button" className="sidebar-logout" onClick={signOut}>
-            Log out
+          <button
+            ref={bellRef}
+            type="button"
+            className={`nav-item${panelOpen ? ' is-open' : ''}`}
+            aria-label={unread ? `Reminders, ${unread} new` : 'Reminders'}
+            aria-haspopup="dialog"
+            aria-expanded={panelOpen}
+            title={collapsed ? 'Reminders' : undefined}
+            onClick={() => (panelOpen ? closePanel() : openPanel())}
+          >
+            <span className="nav-icon-wrap">
+              <Icon name="notifications" size={22} filled={panelOpen} className="nav-icon" />
+              {unread > 0 && (
+                <span className="badge num" aria-hidden="true">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
+            </span>
+            <span className="nav-label sidebar-label">Reminders</span>
           </button>
+          <AccountMenu
+            name={profile.name}
+            email={user.email}
+            initials={initials}
+            displayName={displayName}
+            collapsed={collapsed}
+            onSignOut={signOut}
+          />
         </div>
       </aside>
+
       <main className="page">
-        <Outlet context={{ user }} />
+        <Outlet context={{ user, profile, setProfile }} />
       </main>
+
+      <RemindersPanel
+        open={panelOpen}
+        onClose={closePanel}
+        reminders={reminders}
+        onOpenApplication={(id) => {
+          closePanel()
+          navigate(`/applications/${id}`)
+        }}
+      />
     </div>
   )
 }
