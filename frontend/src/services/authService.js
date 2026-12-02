@@ -2,8 +2,9 @@ import { supabase } from '../lib/supabaseClient.js'
 
 // AuthService from the class diagram. Each method returns Supabase's { data, error }.
 
-export function signUp(email, password) {
-  return supabase.auth.signUp({ email, password })
+// The name is saved as account metadata; a database trigger copies it into the profile.
+export function signUp(email, password, name) {
+  return supabase.auth.signUp({ email, password, options: { data: { name: name?.trim() || null } } })
 }
 
 export function signIn(email, password) {

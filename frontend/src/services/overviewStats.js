@@ -1,35 +1,21 @@
 // Application layer: numbers and groupings for the Overview page.
 // Pure functions (no React, no database), like applicationQuery.js.
-import { ApplicationStatus, STATUS_STAGES } from '../models/Application.js'
+import { ApplicationStatus, CLOSED_STATUSES, REPLIED_STATUSES, STATUS_STAGES } from '../models/Application.js'
+import { ItemKind } from '../models/ApplicationItem.js'
+import { daysUntil, fromDateKey, toDateKey } from '../lib/dateKeys.js'
 import { isWaiting } from './applicationQuery.js'
+import { compareItems } from './keyDates.js'
 
 const DAY_MS = 86_400_000
 
-const CLOSED = new Set([ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN])
 const INTERVIEWING = new Set([
   ApplicationStatus.PHONE_CALL,
   ApplicationStatus.INTERVIEW,
   ApplicationStatus.FINAL_INTERVIEW,
 ])
 
-// A local calendar day as "2026-11-19", the same shape Postgres stores deadlines in.
-export function toDateKey(date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-// "2026-11-19" → a local-midnight Date (new Date("2026-11-19") would be UTC midnight).
-export function fromDateKey(key) {
-  const [year, month, day] = key.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
-
-// Whole days from today to a deadline: 0 = today, 1 = tomorrow, -2 = two days ago.
-export function daysUntil(deadline, now = new Date()) {
-  const today = fromDateKey(toDateKey(now))
-  return Math.round((fromDateKey(deadline) - today) / DAY_MS)
-}
+// Calendar-day helpers live in lib/dateKeys.js; re-exported for existing imports.
+export { daysUntil, fromDateKey, toDateKey }
 
 // Headline counts for the stat tiles.
 export function summarize(applications, now = new Date()) {
@@ -42,11 +28,10 @@ export function summarize(applications, now = new Date()) {
 
   for (const application of applications) {
     const { status, createdAt } = application
-    if (!CLOSED.has(status) && status !== ApplicationStatus.OFFER) active += 1
+    if (!CLOSED_STATUSES.has(status) && status !== ApplicationStatus.OFFER) active += 1
     if (INTERVIEWING.has(status)) interviewing += 1
     if (status === ApplicationStatus.OFFER) offers += 1
-    // Anything past "Applied" (including a rejection) means the company replied.
-    if (status !== ApplicationStatus.APPLIED && status !== ApplicationStatus.WITHDRAWN) heardBack += 1
+    if (REPLIED_STATUSES.has(status)) heardBack += 1
     if (createdAt && new Date(createdAt).getTime() >= weekAgo) addedThisWeek += 1
   }
 
@@ -72,25 +57,43 @@ export function statusBreakdown(applications) {
     .map((status) => ({ status, count: counts[status] }))
 }
 
-// Applications with a deadline, grouped by day: Map { "2026-11-19" => Application[] }.
-export function deadlinesByDay(applications) {
+// Open key dates on open applications, each with its application: [{ item, application }].
+// Done items, and items on rejected or withdrawn applications, are left out.
+export function keyDateEntries(applications, items) {
+  const byId = new Map(applications.map((application) => [application.id, application]))
+  return items
+    .filter((item) => !item.done)
+    .map((item) => ({ item, application: byId.get(item.applicationId) }))
+    .filter(({ application }) => application && !CLOSED_STATUSES.has(application.status))
+    .sort((a, b) => compareItems(a.item, b.item))
+}
+
+// Entries grouped by day: Map { "2026-11-19" => [{ item, application }] }, in time order.
+export function entriesByDay(entries) {
   const byDay = new Map()
-  for (const application of applications) {
-    if (!application.deadline) continue
-    const list = byDay.get(application.deadline) ?? []
-    list.push(application)
-    byDay.set(application.deadline, list)
+  for (const entry of entries) {
+    const list = byDay.get(entry.item.dueDate) ?? []
+    list.push(entry)
+    byDay.set(entry.item.dueDate, list)
   }
   return byDay
 }
 
-// Open applications with a deadline today or later, soonest first.
-export function upcomingDeadlines(applications, now = new Date(), limit = 5) {
+// What's coming up: overdue tasks first, then everything from today on, soonest first.
+// Events that already happened are left out.
+export function upcomingEntries(entries, now = new Date(), limit = 5) {
   const today = toDateKey(now)
-  return applications
-    .filter((application) => application.deadline && application.deadline >= today && !CLOSED.has(application.status))
-    .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.company.localeCompare(b.company))
+  return entries
+    .filter(({ item }) => item.dueDate >= today || item.kind === ItemKind.TASK)
     .slice(0, limit)
+}
+
+// How many open key dates fall in the next `days` days, today included.
+export function countDueWithin(entries, now = new Date(), days = 7) {
+  return entries.filter(({ item }) => {
+    const until = daysUntil(item.dueDate, now)
+    return until >= 0 && until <= days
+  }).length
 }
 
 // How many applications were added in each of the last `weeks` weeks (Monday starts), oldest first.

@@ -1,7 +1,7 @@
 import { Application, ApplicationStatus } from '../models/Application.js'
 import { ApplicationRepository } from './ApplicationRepository.js'
 
-const COLUMNS = 'id, company, position, status, deadline, notes, job_link, resume_version, created_at'
+const COLUMNS = 'id, company, position, status, notes, job_link, resume_version, created_at'
 
 // Postgres error for a malformed uuid, e.g. /applications/abc. No such row can exist.
 const INVALID_UUID = '22P02'
@@ -27,8 +27,10 @@ export class SupabaseApplicationRepository extends ApplicationRepository {
         user_id: userData.user.id,
         company: application.company,
         position: application.position,
-        deadline: application.deadline ?? null,
-        status: ApplicationStatus.APPLIED,
+        status: application.status ?? ApplicationStatus.APPLIED,
+        job_link: application.jobLink ?? null,
+        resume_version: application.resumeVersion ?? null,
+        notes: application.notes ?? null,
       })
       .select(COLUMNS)
       .single()
@@ -64,8 +66,22 @@ export class SupabaseApplicationRepository extends ApplicationRepository {
     return this.#update(id, { status })
   }
 
-  async updateDetails(id, { company, position, deadline }) {
-    return this.#update(id, { company, position, deadline })
+  async updateDetails(id, { company, position, jobLink, resumeVersion }) {
+    return this.#update(id, {
+      company,
+      position,
+      job_link: jobLink ?? null,
+      resume_version: resumeVersion ?? null,
+    })
+  }
+
+  // Asks for the deleted row back: when Row Level Security blocks a delete (another
+  // student's id, or no DELETE policy), Supabase returns no error and no rows.
+  async delete(id) {
+    const { data, error } = await this.#client.from('applications').delete().eq('id', id).select('id')
+    if (error?.code === INVALID_UUID) return false
+    if (error) throw new Error(error.message)
+    return data.length > 0
   }
 
   // Updates one row and resolves to the updated Application, or null when not found.
@@ -88,7 +104,6 @@ export class SupabaseApplicationRepository extends ApplicationRepository {
       company: row.company,
       position: row.position,
       status: row.status,
-      deadline: row.deadline,
       notes: row.notes,
       jobLink: row.job_link,
       resumeVersion: row.resume_version,

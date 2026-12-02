@@ -92,13 +92,9 @@
 }
 
 .ov-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
 }
 
 .ov-text-btn {
@@ -333,8 +329,8 @@
 }
 
 .ov-icon-btn .ov-icon {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 
 .ov-cal-today {
@@ -422,6 +418,56 @@
   border-radius: 50%;
   background: var(--tone);
   box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+/* Dot color says what kind of key date it is; the legend under the grid explains it. */
+.ov-cal-dot.kind-task,
+.ov-kind-dot.kind-task {
+  --tone: var(--brand);
+}
+
+.ov-cal-dot.kind-event,
+.ov-kind-dot.kind-event {
+  --tone: var(--status-final-interview);
+}
+
+.ov-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.ov-cal-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-kind-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: middle;
+}
+
+.ov-date-chip.is-overdue {
+  background: #fef2f2;
+}
+
+.ov-date-chip.is-overdue .ov-date-chip-month,
+.ov-deadline-when.is-overdue {
+  color: var(--status-rejected);
+}
+
+.ov-deadline-when.is-today,
+.ov-deadline-when.is-soon {
+  color: #b45309;
 }
 
 .ov-cal-day.is-selected .ov-cal-dot {

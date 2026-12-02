@@ -1,23 +1,17 @@
 // Application layer: business logic for viewing applications.
-// Depends only on the ApplicationRepository abstraction, passed in by services/index.js.
+// Depends only on the ApplicationRepository abstraction and the key date and link services,
+// all passed in by services/index.js.
 import { ApplicationStatus } from '../models/Application.js'
+import { parseLink } from './validation.js'
 
 export const MAX_NOTES_LENGTH = 2000
 
-// Deadlines are optional calendar days ("2026-12-01"). Blank means no deadline.
-// Returns { deadline } or { error }.
-function parseDeadline(value) {
-  const trimmed = (value ?? '').trim()
-  if (!trimmed) return { deadline: null }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
-  if (match) {
-    const [year, month, day] = match.slice(1).map(Number)
-    const date = new Date(year, month - 1, day)
-    if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-      return { deadline: trimmed }
-    }
-  }
-  return { error: 'Enter the deadline as a valid date, or leave it blank.' }
+export const MAX_RESUME_VERSION_LENGTH = 80
+
+// Job links are optional. Returns { jobLink } or { error }.
+function parseJobLink(value) {
+  const { value: jobLink, error } = parseLink(value, { label: 'job link' })
+  return error ? { error } : { jobLink }
 }
 
 export const DetailsOutcome = Object.freeze({
@@ -28,13 +22,22 @@ export const DetailsOutcome = Object.freeze({
 
 export class ApplicationService {
   #repository
+  #keyDates
+  #links
 
-  constructor(repository) {
+  // keyDates / links: the ApplicationItemService and ApplicationLinkService, used to save
+  // the key dates and links added on the add application page.
+  constructor(repository, { keyDates, links } = {}) {
     this.#repository = repository
+    this.#keyDates = keyDates
+    this.#links = links
   }
 
-  // Creates an application for the logged-in student with the initial Applied status.
-  async addApplication({ company, position, deadline }) {
+  // Creates an application for the logged-in student. Company and position are required;
+  // status defaults to Applied; job link, resume version, notes, key dates, and links are
+  // optional. keyDates / links are the add page's drafts, saved after the application. If only
+  // some of those fail, the application is still saved and `warning` says what to redo.
+  async addApplication({ company, position, status, jobLink, resumeVersion, notes, keyDates = [], links = [] }) {
     const trimmedCompany = company?.trim()
     const trimmedPosition = position?.trim()
 
@@ -46,16 +49,52 @@ export class ApplicationService {
       }
     }
 
-    const parsed = parseDeadline(deadline)
-    if (parsed.error) return { success: false, application: null, error: parsed.error }
+    const startStatus = status || ApplicationStatus.APPLIED
+    if (!Object.values(ApplicationStatus).includes(startStatus)) {
+      return { success: false, application: null, error: 'Choose a valid application status.' }
+    }
+
+    const link = parseJobLink(jobLink)
+    if (link.error) return { success: false, application: null, error: link.error }
+
+    const trimmedResume = (resumeVersion ?? '').trim()
+    if (trimmedResume.length > MAX_RESUME_VERSION_LENGTH) {
+      return {
+        success: false,
+        application: null,
+        error: `Keep the resume version under ${MAX_RESUME_VERSION_LENGTH} characters.`,
+      }
+    }
+
+    const trimmedNotes = (notes ?? '').trim()
+    if (trimmedNotes.length > MAX_NOTES_LENGTH) {
+      return {
+        success: false,
+        application: null,
+        error: `Notes can be at most ${MAX_NOTES_LENGTH} characters.`,
+      }
+    }
+
+    for (const draft of keyDates) {
+      const checked = this.#keyDates?.validateItem(draft)
+      if (checked?.error) return { success: false, application: null, error: `A key date needs fixing: ${checked.error}` }
+    }
+    for (const draft of links) {
+      const checked = this.#links?.validateLink(draft)
+      if (checked?.error) return { success: false, application: null, error: `A link needs fixing: ${checked.error}` }
+    }
 
     try {
       const application = await this.#repository.create({
         company: trimmedCompany,
         position: trimmedPosition,
-        deadline: parsed.deadline,
+        status: startStatus,
+        jobLink: link.jobLink,
+        resumeVersion: trimmedResume || null,
+        notes: trimmedNotes || null,
       })
-      return { success: true, application, error: null }
+      const warning = await this.#saveDrafts(application.id, keyDates, links)
+      return { success: true, application, error: null, warning }
     } catch (error) {
       return {
         success: false,
@@ -63,6 +102,24 @@ export class ApplicationService {
         error: `The application could not be saved. ${error.message}`,
       }
     }
+  }
+
+  // Saves the add page's key dates and links. Resolves to null, or a warning naming what
+  // didn't save.
+  async #saveDrafts(applicationId, keyDates, links) {
+    const [dateResults, linkResults] = await Promise.all([
+      Promise.all(keyDates.map((draft) => this.#keyDates.addItem(applicationId, draft))),
+      Promise.all(links.map((draft) => this.#links.addLink(applicationId, draft))),
+    ])
+    const failedDates = dateResults.filter((result) => !result.success)
+    const failedLinks = linkResults.filter((result) => !result.success)
+    if (failedDates.length === 0 && failedLinks.length === 0) return null
+
+    const parts = []
+    if (failedDates.length) parts.push(`${failedDates.length} key date${failedDates.length === 1 ? '' : 's'}`)
+    if (failedLinks.length) parts.push(`${failedLinks.length} link${failedLinks.length === 1 ? '' : 's'}`)
+    const reason = (failedDates[0] ?? failedLinks[0]).error
+    return `${parts.join(' and ')} didn't save, so add them from the application. ${reason}`
   }
 
   // Resolves to Application[]; rejects with an Error the UI can show.
@@ -129,9 +186,9 @@ export class ApplicationService {
     }
   }
 
-  // Business rule: company and position are required and trimmed; the deadline is optional.
-  // Same result shape as above.
-  async updateApplicationDetails(id, { company, position, deadline }) {
+  // Business rule: company and position are required and trimmed; job link and resume
+  // version are optional (same rules as addApplication). Same result shape as above.
+  async updateApplicationDetails(id, { company, position, jobLink, resumeVersion }) {
     const trimmedCompany = company?.trim()
     const trimmedPosition = position?.trim()
 
@@ -143,17 +200,39 @@ export class ApplicationService {
       }
     }
 
-    const parsed = parseDeadline(deadline)
-    if (parsed.error) return { success: false, application: null, error: parsed.error }
+    const link = parseJobLink(jobLink)
+    if (link.error) return { success: false, application: null, error: link.error }
+
+    const trimmedResume = (resumeVersion ?? '').trim()
+    if (trimmedResume.length > MAX_RESUME_VERSION_LENGTH) {
+      return {
+        success: false,
+        application: null,
+        error: `Keep the resume version under ${MAX_RESUME_VERSION_LENGTH} characters.`,
+      }
+    }
 
     return this.#saveUpdate(
       () =>
         this.#repository.updateDetails(id, {
           company: trimmedCompany,
           position: trimmedPosition,
-          deadline: parsed.deadline,
+          jobLink: link.jobLink,
+          resumeVersion: trimmedResume || null,
         }),
       'application details',
     )
+  }
+
+  // Deletes an application for good. Resolves to { success, error }.
+  async deleteApplication(id) {
+    try {
+      const deleted = await this.#repository.delete(id)
+      return deleted
+        ? { success: true, error: null }
+        : { success: false, error: 'This application could not be found, so nothing was deleted.' }
+    } catch (error) {
+      return { success: false, error: `The application could not be deleted. ${error.message}` }
+    }
   }
 }
