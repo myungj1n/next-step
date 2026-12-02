@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import './AddApplication.css'
 
-function AddApplication({ onSubmit, onCancel }) {
-  const [company, setCompany] = useState('')
-  const [position, setPosition] = useState('')
+function AddApplication({ onSubmit, onCancel, initialCompany = '', initialPosition = '' }) {
+  const [company, setCompany] = useState(initialCompany)
+  const [position, setPosition] = useState(initialPosition)
   const [deadline, setDeadline] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)

@@ -9,7 +9,7 @@ const navItems = [
   { label: 'Applications', to: '/applications', icon: 'list' },
   { label: 'Progress summary', icon: 'chart' },
   { label: 'Reminders', icon: 'bell' },
-  { label: 'AI Advisor', icon: 'sparkle' },
+  { label: 'AI Advisor', to: '/advisor', icon: 'sparkle' },
 ]
 
 const iconPaths = {

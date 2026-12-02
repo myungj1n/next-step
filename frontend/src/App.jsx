@@ -7,6 +7,7 @@ import OverviewRoute from './routes/OverviewRoute.jsx'
 import ListRoute from './routes/ListRoute.jsx'
 import AddApplicationRoute from './routes/AddApplicationRoute.jsx'
 import DetailsRoute from './routes/DetailsRoute.jsx'
+import AdvisorRoute from './routes/AdvisorRoute.jsx'
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
             <Route path="/applications" element={<ListRoute />} />
             <Route path="/applications/add" element={<AddApplicationRoute />} />
             <Route path="/applications/:id" element={<DetailsRoute />} />
+            <Route path="/advisor" element={<AdvisorRoute />} />
           </Route>
         </Route>
       </Routes>
