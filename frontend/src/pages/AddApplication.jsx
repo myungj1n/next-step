@@ -52,6 +52,7 @@ function useDrafts(validate, toModel) {
 // happen in ApplicationService; its error comes back as result.error.
 // resumeVersions: [{ name, count }] from earlier applications, most recent first.
 // onValidateKeyDate / onValidateLink check a draft as it's added: { fields } or { error }.
+// initialCompany / initialPosition prefill the form (e.g. from the AI Advisor).
 function AddApplication({
   resumeVersions = [],
   resumeVersionsLoading = false,
@@ -59,10 +60,12 @@ function AddApplication({
   onCancel,
   onValidateKeyDate,
   onValidateLink,
+  initialCompany = '',
+  initialPosition = '',
 }) {
   const [now] = useState(() => new Date())
-  const [company, setCompany] = useState('')
-  const [position, setPosition] = useState('')
+  const [company, setCompany] = useState(initialCompany)
+  const [position, setPosition] = useState(initialPosition)
   const [status, setStatus] = useState(ApplicationStatus.APPLIED)
   const [jobLink, setJobLink] = useState('')
   const keyDates = useDrafts(onValidateKeyDate, (id, fields) => new ApplicationItem({ id, ...fields }))

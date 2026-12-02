@@ -8,14 +8,13 @@ import AccountMenu from './AccountMenu.jsx'
 import Icon from './Icon.jsx'
 import RemindersPanel from './RemindersPanel.jsx'
 
-// Sidebar items. Overview, Applications, and Progress are built; AI Advisor is a mock
-// placeholder (set `to` once its route exists). Reminders live in the bell at the bottom.
+// Sidebar items. Reminders live in the bell at the bottom.
 // Adding an application lives on the Applications page, not in the sidebar.
 const navItems = [
   { label: 'Overview', to: '/overview', icon: 'space_dashboard' },
   { label: 'Applications', to: '/applications', icon: 'work' },
   { label: 'Progress', to: '/progress', icon: 'monitoring' },
-  { label: 'AI Advisor', icon: 'wand_stars' },
+  { label: 'AI Advisor', to: '/advisor', icon: 'wand_stars' },
 ]
 
 const COLLAPSED_KEY = 'nextstep.sidebarCollapsed'

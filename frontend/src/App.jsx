@@ -9,6 +9,7 @@ import SettingsRoute from './routes/SettingsRoute.jsx'
 import ListRoute from './routes/ListRoute.jsx'
 import AddApplicationRoute from './routes/AddApplicationRoute.jsx'
 import DetailsRoute from './routes/DetailsRoute.jsx'
+import AdvisorRoute from './routes/AdvisorRoute.jsx'
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
             <Route path="/applications/:id" element={<DetailsRoute />} />
             <Route path="/progress" element={<ProgressRoute />} />
             <Route path="/settings" element={<SettingsRoute />} />
+            <Route path="/advisor" element={<AdvisorRoute />} />
           </Route>
         </Route>
       </Routes>
