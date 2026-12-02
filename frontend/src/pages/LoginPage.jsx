@@ -1,28 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import SymbolIcon from '../components/Icon.jsx'
 import { getSession, signIn, signUp } from '../services/authService.js'
 import './LoginPage.css'
 
-const icons = {
-  mail: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 7l9 6 9-6',
-  lock: 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4',
-  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  eyeOff: 'M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2',
-  check: 'M5 12l5 5L20 7',
-  back: 'M19 12H5M11 18l-6-6 6-6',
-}
-
+// The shared Material Symbols icon at the login page's sizes (see .auth-icon).
 function Icon({ name, className = 'auth-icon' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={icons[name]} />
-    </svg>
-  )
+  return <SymbolIcon name={name} className={className} />
 }
 
 const benefits = [
   'Every application in one dashboard',
-  'Track status, deadlines, and notes',
+  'Track status, key dates, and notes',
   'Save the job link and resume you used',
 ]
 
@@ -34,6 +23,7 @@ function LoginPage() {
 
   // The landing page's "Sign up" buttons open this page in signup mode.
   const [mode, setMode] = useState(location.state?.mode ?? 'login') // 'login' | 'signup'
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -60,7 +50,7 @@ function LoginPage() {
   }
 
   const handleSignup = async () => {
-    const { data, error } = await signUp(email, password)
+    const { data, error } = await signUp(email, password, name)
     if (error) {
       setError(error.message)
       return
@@ -140,7 +130,7 @@ function LoginPage() {
             Next Step
           </Link>
           <Link to="/" className="auth-home">
-            <Icon name="back" />
+            <Icon name="arrow_back" />
             Back to home
           </Link>
         </div>
@@ -173,6 +163,24 @@ function LoginPage() {
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
+            {!isLogin && (
+              <label className="auth-field">
+                <span className="auth-label">Name</span>
+                <span className="auth-input-wrap">
+                  <Icon name="person" />
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Peter Parker"
+                    required
+                    maxLength={80}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </span>
+              </label>
+            )}
+
             <label className="auth-field">
               <span className="auth-label">Email</span>
               <span className="auth-input-wrap">
@@ -207,7 +215,7 @@ function LoginPage() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
                 >
-                  <Icon name={showPassword ? 'eyeOff' : 'eye'} />
+                  <Icon name={showPassword ? 'visibility_off' : 'visibility'} />
                 </button>
               </span>
             </label>

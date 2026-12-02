@@ -1,0 +1,206 @@
+/* Account button at the bottom of the sidebar and its menu. Tokens come from .layout. */
+
+.account {
+  position: relative;
+  min-width: 0;
+}
+
+/* Avatar padding (7px) makes the same 48px rail as the nav icons, so it doesn't move
+   when the sidebar collapses. */
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.account-button:hover,
+.account-button.is-open {
+  background: var(--mist);
+}
+
+/* Initials on a brand-blue rounded square, like the logo mark. */
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+
+.avatar-large {
+  width: 40px;
+  height: 40px;
+  font-size: 0.95rem;
+}
+
+.account-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.account-button.is-open .account-chevron {
+  transform: rotate(180deg);
+}
+
+/* ---------- Menu ---------- */
+
+.account-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: 256px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+  animation: account-menu-in 140ms ease-out;
+}
+
+/* Collapsed sidebar: open to the right of the avatar instead of above it. */
+.account.is-collapsed .account-menu {
+  bottom: 0;
+  left: calc(100% + 12px);
+}
+
+@keyframes account-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-menu,
+  .account-chevron {
+    animation: none;
+    transition: none;
+  }
+}
+
+.account-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-menu-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-menu-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-email {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-menu-item svg {
+  color: var(--muted);
+}
+
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  outline: none;
+  background: var(--mist);
+}
+
+.account-menu-item.is-prompt {
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.account-menu-item.is-prompt svg {
+  color: var(--brand);
+}
+
+.account-menu-item.is-danger,
+.account-menu-item.is-danger svg {
+  color: var(--status-rejected);
+}
+
+.account-menu-item.is-danger:hover,
+.account-menu-item.is-danger:focus-visible {
+  background: #fef2f2;
+}
+
+.account-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+/* Phones: the footer is in the top bar, so the menu drops down instead. */
+@media (max-width: 720px) {
+  .account-menu,
+  .account.is-collapsed .account-menu {
+    top: calc(100% + 8px);
+    bottom: auto;
+    left: 0;
+  }
+}

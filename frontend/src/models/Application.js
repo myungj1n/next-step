@@ -1,5 +1,6 @@
 // Application layer: the domain model for one internship application.
 // The UI reads these fields instead of raw database columns.
+import { hostOf, toSafeUrl } from '../lib/url.js'
 
 export const ApplicationStatus = Object.freeze({
   APPLIED: 'Applied',
@@ -54,12 +55,11 @@ export function statusSlug(status) {
 }
 
 export class Application {
-  constructor({ id, company, position, status, deadline, notes, jobLink, resumeVersion, createdAt }) {
+  constructor({ id, company, position, status, notes, jobLink, resumeVersion, createdAt }) {
     this.id = id
     this.company = company
     this.position = position
     this.status = Application.normalizeStatus(status)
-    this.deadline = deadline ?? null
     this.notes = notes ?? null
     this.jobLink = jobLink ?? null
     this.resumeVersion = resumeVersion ?? null
@@ -79,21 +79,13 @@ export class Application {
     return known ?? STATUS_ALIASES[key] ?? cleaned
   }
 
-  // Business rule: only open http(s) links. Pasted links may lack a scheme
-  // ("linkedin.com/jobs/..."), and forcing one stops a "javascript:" link from running code.
+  // The job link as an http(s) URL that is safe to open (see lib/url.js), or null.
   getSafeJobLink() {
-    if (!this.jobLink) return null
-    return /^https?:\/\//i.test(this.jobLink) ? this.jobLink : `https://${this.jobLink}`
+    return toSafeUrl(this.jobLink)
   }
 
   // "https://www.stripe.com/jobs/123" -> "stripe.com", for labels. null when there's no link.
   getJobLinkHost() {
-    const link = this.getSafeJobLink()
-    if (!link) return null
-    try {
-      return new URL(link).host.replace(/^www\./, '')
-    } catch {
-      return this.jobLink
-    }
+    return hostOf(this.jobLink)
   }
 }

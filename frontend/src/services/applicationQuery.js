@@ -8,30 +8,48 @@ export const SortOption = Object.freeze({
   NEWEST: 'newest',
   OLDEST: 'oldest',
   COMPANY: 'company',
-  DEADLINE: 'deadline',
+  NEXT_DATE: 'next-date',
 })
+
+// Older links used ?sort=deadline for what is now "Next key date".
+const SORT_ALIASES = { deadline: SortOption.NEXT_DATE }
 
 export const sortLabels = {
   [SortOption.NEWEST]: 'Newest first',
   [SortOption.OLDEST]: 'Oldest first',
   [SortOption.COMPANY]: 'Company (A–Z)',
-  [SortOption.DEADLINE]: 'Deadline (soonest)',
+  [SortOption.NEXT_DATE]: 'Next key date',
 }
 
 const time = (value) => (value ? new Date(value).getTime() || 0 : 0)
 const byCompany = (a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: 'base' })
 
-const comparators = {
+// nextDates: Map { applicationId => "2026-12-04" }, each application's next open key date.
+const comparators = (nextDates) => ({
   [SortOption.NEWEST]: (a, b) => time(b.createdAt) - time(a.createdAt) || byCompany(a, b),
   [SortOption.OLDEST]: (a, b) => time(a.createdAt) - time(b.createdAt) || byCompany(a, b),
   [SortOption.COMPANY]: byCompany,
-  // Applications without a deadline go last.
-  [SortOption.DEADLINE]: (a, b) => {
-    if (!a.deadline && !b.deadline) return byCompany(a, b)
-    if (!a.deadline) return 1
-    if (!b.deadline) return -1
-    return a.deadline.localeCompare(b.deadline) || byCompany(a, b)
+  // Applications with nothing coming up go last.
+  [SortOption.NEXT_DATE]: (a, b) => {
+    const dateA = nextDates.get(a.id)
+    const dateB = nextDates.get(b.id)
+    if (!dateA && !dateB) return byCompany(a, b)
+    if (!dateA) return 1
+    if (!dateB) return -1
+    return dateA.localeCompare(dateB) || byCompany(a, b)
   },
+})
+
+// Each application's next open key date: Map { applicationId => "2026-12-04" }, from
+// upcomingByApplication() in keyDates.js. Overdue tasks count; past events don't.
+export function nextDatesFrom(upcoming) {
+  return new Map([...upcoming].map(([applicationId, items]) => [applicationId, items[0].dueDate]))
+}
+
+// A sort from the URL, with old names mapped to new ones. Unknown values fall back to newest.
+export function normalizeSort(value) {
+  const sort = SORT_ALIASES[value] ?? value
+  return Object.values(SortOption).includes(sort) ? sort : SortOption.NEWEST
 }
 
 // How many applications are in each status, e.g. { Applied: 3, 'Phone call': 1, ... }.
@@ -59,9 +77,14 @@ export function countWaiting(applications, now = new Date(), days = WAITING_DAYS
 }
 
 // Returns a new array: matches the search (company or position), the status, then sorts.
-export function queryApplications(applications, { search = '', status = ALL_STATUSES, sort = SortOption.NEWEST }) {
+// nextDates (from nextDatesFrom) is only needed for the "Next key date" sort.
+export function queryApplications(
+  applications,
+  { search = '', status = ALL_STATUSES, sort = SortOption.NEWEST, nextDates = new Map() },
+) {
   const needle = search.trim().toLowerCase()
-  const compare = comparators[sort] ?? comparators[SortOption.NEWEST]
+  const sorts = comparators(nextDates)
+  const compare = sorts[normalizeSort(sort)]
 
   return applications
     .filter((application) => status === ALL_STATUSES || application.status === status)

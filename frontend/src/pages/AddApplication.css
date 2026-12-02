@@ -88,6 +88,159 @@
   color: var(--muted);
 }
 
+/* ---- Key dates: a folding section ---- */
+
+.add-fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: -8px -10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  box-sizing: content-box;
+}
+
+.add-fold-toggle:hover {
+  background: var(--mist);
+}
+
+.add-fold-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.add-fold-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.add-fold-sub {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.add-fold-count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.add-fold-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.add-fold-toggle[aria-expanded='true'] .add-fold-chevron {
+  transform: rotate(180deg);
+}
+
+.add-fold-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  animation: field-reveal 180ms ease-out;
+}
+
+.add-fold-body[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-fold-chevron,
+  .add-fold-body {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Draft key dates: date, text, then edit and remove (no done checkbox yet). */
+.add-draft {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.add-drafts > li:first-child {
+  padding-top: 0;
+}
+
+.add-remove:hover {
+  color: var(--status-rejected);
+}
+
+/* "+ Add a key date" / "+ Add another link" */
+.add-more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.add-more:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* ---- Links ---- */
+
+.add-links {
+  margin-top: 14px;
+}
+
+.add-links .ln-label {
+  cursor: default;
+}
+
+.add-links .ln-label:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.add-link-form {
+  margin-top: 14px;
+}
+
+.add-links + .add-more,
+.add-section > .field + .add-more {
+  margin-top: 14px;
+}
+
+.add-links-hint {
+  margin-top: 8px;
+}
+
+.add-card-more {
+  color: var(--muted);
+}
+
 /* ---- Errors and actions ---- */
 
 .add-error {

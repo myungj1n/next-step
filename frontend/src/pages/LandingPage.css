@@ -40,14 +40,10 @@
 }
 
 .lp-icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
 }
 
 /* Header */
@@ -184,8 +180,8 @@
 }
 
 .lp-btn .lp-icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 /* Hero */
@@ -235,9 +231,8 @@
 }
 
 .lp-highlights .lp-icon {
-  width: 16px;
-  height: 16px;
-  stroke-width: 2.5;
+  width: 18px;
+  height: 18px;
   color: var(--lp-blue);
 }
 
@@ -490,8 +485,8 @@
 }
 
 .lp-preview-link .lp-icon {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .lp-preview-notes {
@@ -567,8 +562,8 @@
 }
 
 .lp-icon-box .lp-icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
 }
 
 .lp-card-title {

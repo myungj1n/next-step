@@ -1,19 +1,24 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import SymbolIcon from '../components/Icon.jsx'
 import StepTrack from '../components/StepTrack.jsx'
 import { daysAgo } from '../lib/formatDate.js'
 import { ApplicationStatus, statusSlug } from '../models/Application.js'
 import { SortOption, WAITING_DAYS } from '../services/applicationQuery.js'
+import { ItemKind } from '../models/ApplicationItem.js'
+import { countdown, whenText } from '../services/keyDates.js'
 import {
+  countDueWithin,
   daysUntil,
-  deadlinesByDay,
+  entriesByDay,
   followUps,
   fromDateKey,
+  keyDateEntries,
   recentApplications,
   statusBreakdown,
   summarize,
   toDateKey,
-  upcomingDeadlines,
+  upcomingEntries,
   weeklyActivity,
 } from '../services/overviewStats.js'
 import './Overview.css'
@@ -27,25 +32,15 @@ function greeting(now) {
   return 'Good evening'
 }
 
-// "Due today", "Tomorrow", "In 5 days", "2 days ago".
-function dueLabel(deadline, now) {
-  const days = daysUntil(deadline, now)
-  if (days === 0) return 'Due today'
-  if (days === 1) return 'Tomorrow'
-  if (days > 1) return `In ${days} days`
-  return days === -1 ? 'Yesterday' : `${-days} days ago`
-}
-
-// UI layer: the Overview dashboard. The route passes in the applications and how to open one.
+// UI layer: the Overview dashboard. The route passes in the applications, every key date
+// (keyDatesError is a message if those failed to load), and how to open an application.
 // Every number comes from services/overviewStats.js; this file only lays them out.
-function Overview({ applications, onOpen }) {
+function Overview({ applications, keyDates = [], keyDatesError = null, onOpen }) {
   // Captured once per visit so every card agrees on what "today" is.
   const [now] = useState(() => new Date())
   const stats = useMemo(() => summarize(applications, now), [applications, now])
-  const dueThisWeek = useMemo(
-    () => upcomingDeadlines(applications, now, Infinity).filter((app) => daysUntil(app.deadline, now) <= 7).length,
-    [applications, now],
-  )
+  const entries = useMemo(() => keyDateEntries(applications, keyDates), [applications, keyDates])
+  const dueThisWeek = useMemo(() => countDueWithin(entries, now, 7), [entries, now])
 
   return (
     <section className="ov">
@@ -55,18 +50,18 @@ function Overview({ applications, onOpen }) {
 
         <StatCard
           className="ov-stat-total"
-          icon="stack"
+          icon="work"
           label="Applications"
           value={stats.total}
           note={stats.addedThisWeek > 0 ? `+${stats.addedThisWeek} this week` : 'None added this week'}
         />
         <ResponseCard rate={stats.responseRate} total={stats.total} />
 
-        <CalendarCard applications={applications} now={now} onOpen={onOpen} />
+        <CalendarCard entries={entries} error={keyDatesError} now={now} onOpen={onOpen} />
 
         <StatCard
           className="ov-stat-interviewing"
-          icon="chat"
+          icon="forum"
           label="Interviewing"
           value={stats.interviewing}
           note="Phone calls through final rounds"
@@ -94,10 +89,10 @@ function WelcomeCard({ now, stats, dueThisWeek }) {
   const date = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   let summary
   if (stats.total === 0) {
-    summary = 'Add your first application and this page fills in with your progress, deadlines, and next steps.'
+    summary = 'Add your first application and this page fills in with your progress, key dates, and next steps.'
   } else {
     summary = `You have ${plural(stats.active, 'active application')}`
-    summary += dueThisWeek > 0 ? ` and ${plural(dueThisWeek, 'deadline')} in the next 7 days.` : '.'
+    summary += dueThisWeek > 0 ? ` and ${plural(dueThisWeek, 'key date')} in the next 7 days.` : '.'
   }
 
   return (
@@ -107,7 +102,7 @@ function WelcomeCard({ now, stats, dueThisWeek }) {
       <p className="ov-welcome-text">{summary}</p>
       <div className="ov-welcome-actions">
         <Link to="/applications/add" className="ov-btn ov-btn-light">
-          <Icon name="plus" /> Add application
+          <Icon name="add" /> Add application
         </Link>
         <Link to="/applications" className="ov-btn ov-btn-ghost">
           View all
@@ -168,20 +163,22 @@ function ResponseCard({ rate, total }) {
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
-function CalendarCard({ applications, now, onOpen }) {
+// Month calendar of open key dates (assessments, interviews, deadlines) across applications.
+function CalendarCard({ entries, error, now, onOpen }) {
   const todayKey = toDateKey(now)
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [selected, setSelected] = useState(null)
-  const byDay = useMemo(() => deadlinesByDay(applications), [applications])
-  const upcoming = useMemo(() => upcomingDeadlines(applications, now, 4), [applications, now])
+  const byDay = useMemo(() => entriesByDay(entries), [entries])
+  const upcoming = useMemo(() => upcomingEntries(entries, now, 5), [entries, now])
 
   const first = new Date(view.year, view.month, 1)
   const daysInMonth = new Date(view.year, view.month + 1, 0).getDate()
   const monthLabel = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   const isCurrentMonth = view.year === now.getFullYear() && view.month === now.getMonth()
-  const dueThisMonth = [...byDay.keys()].filter((key) =>
-    key.startsWith(`${view.year}-${String(view.month + 1).padStart(2, '0')}`),
-  ).length
+  const monthPrefix = `${view.year}-${String(view.month + 1).padStart(2, '0')}`
+  const inThisMonth = [...byDay.entries()]
+    .filter(([key]) => key.startsWith(monthPrefix))
+    .reduce((sum, [, list]) => sum + list.length, 0)
 
   const shiftMonth = (delta) => {
     const next = new Date(view.year, view.month + delta, 1)
@@ -193,21 +190,21 @@ function CalendarCard({ applications, now, onOpen }) {
   for (let blank = 0; blank < first.getDay(); blank += 1) cells.push(null)
   for (let day = 1; day <= daysInMonth; day += 1) cells.push(toDateKey(new Date(view.year, view.month, day)))
 
-  const selectedApps = selected ? (byDay.get(selected) ?? []) : null
+  const selectedEntries = selected ? (byDay.get(selected) ?? []) : null
   const listTitle = selected
     ? fromDateKey(selected).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
     : 'Coming up'
-  const listItems = selectedApps ?? upcoming
+  const listEntries = selectedEntries ?? upcoming
 
   return (
     <article className="ov-card ov-calendar" aria-labelledby="ov-calendar-title">
       <header className="ov-card-header">
         <div>
           <h2 id="ov-calendar-title" className="ov-card-title">
-            Deadlines
+            Key dates
           </h2>
           <p className="ov-card-sub">
-            {dueThisMonth > 0 ? `${plural(dueThisMonth, 'day')} with deadlines this month` : 'Nothing due this month'}
+            {inThisMonth > 0 ? `${plural(inThisMonth, 'date')} this month` : 'Nothing scheduled this month'}
           </p>
         </div>
         <div className="ov-cal-nav">
@@ -224,10 +221,10 @@ function CalendarCard({ applications, now, onOpen }) {
             </button>
           )}
           <button type="button" className="ov-icon-btn" onClick={() => shiftMonth(-1)} aria-label="Previous month">
-            <Icon name="chevron-left" />
+            <Icon name="chevron_left" />
           </button>
           <button type="button" className="ov-icon-btn" onClick={() => shiftMonth(1)} aria-label="Next month">
-            <Icon name="chevron-right" />
+            <Icon name="chevron_right" />
           </button>
         </div>
       </header>
@@ -258,13 +255,13 @@ function CalendarCard({ applications, now, onOpen }) {
               className={classes.join(' ')}
               onClick={() => setSelected(key === selected ? null : key)}
               aria-pressed={key === selected}
-              aria-label={due.length ? `${label}, ${plural(due.length, 'deadline')}` : label}
+              aria-label={due.length ? `${label}, ${plural(due.length, 'key date')}` : label}
             >
               <span className="num">{day}</span>
               {due.length > 0 && (
                 <span className="ov-cal-dots" aria-hidden="true">
-                  {due.slice(0, 3).map((app) => (
-                    <span key={app.id} className={`ov-cal-dot tone-${statusSlug(app.status)}`} />
+                  {due.slice(0, 3).map(({ item }) => (
+                    <span key={item.id} className={`ov-cal-dot kind-${item.kind}`} />
                   ))}
                 </span>
               )}
@@ -272,6 +269,14 @@ function CalendarCard({ applications, now, onOpen }) {
           )
         })}
       </div>
+      <p className="ov-cal-legend" aria-hidden="true">
+        <span>
+          <span className={`ov-cal-dot kind-${ItemKind.TASK}`} /> Due dates
+        </span>
+        <span>
+          <span className={`ov-cal-dot kind-${ItemKind.EVENT}`} /> Interviews and events
+        </span>
+      </p>
 
       <div className="ov-cal-list">
         <div className="ov-cal-list-head">
@@ -282,31 +287,43 @@ function CalendarCard({ applications, now, onOpen }) {
             </button>
           )}
         </div>
-        {listItems.length === 0 ? (
+        {error ? (
+          <p className="ov-empty-line" role="alert">
+            Couldn't load key dates. {error}
+          </p>
+        ) : listEntries.length === 0 ? (
           <p className="ov-empty-line">
             {selected
-              ? 'Nothing due this day.'
-              : 'No upcoming deadlines. Add one when you create or edit an application.'}
+              ? 'Nothing on this day.'
+              : 'Nothing coming up. Add assessments, interviews, and deadlines from any application.'}
           </p>
         ) : (
           <ul className="ov-deadlines">
-            {listItems.map((app) => {
-              const date = fromDateKey(app.deadline)
-              const days = daysUntil(app.deadline, now)
+            {listEntries.map(({ item, application }) => {
+              const date = fromDateKey(item.dueDate)
+              const days = daysUntil(item.dueDate, now)
+              const badge = countdown(item, now)
               return (
-                <li key={app.id}>
-                  <button type="button" className="ov-deadline" onClick={() => onOpen(app.id)}>
-                    <span className={`ov-date-chip${days >= 0 && days <= 3 ? ' is-soon' : ''}`}>
+                <li key={item.id}>
+                  <button type="button" className="ov-deadline" onClick={() => onOpen(application.id)}>
+                    <span
+                      className={`ov-date-chip${days < 0 ? ' is-overdue' : days <= 3 ? ' is-soon' : ''}`}
+                    >
                       <span className="ov-date-chip-month">
                         {date.toLocaleDateString('en-US', { month: 'short' })}
                       </span>
                       <span className="ov-date-chip-day num">{date.getDate()}</span>
                     </span>
                     <span className="ov-deadline-text">
-                      <span className="ov-deadline-company">{app.company}</span>
-                      <span className="ov-deadline-position">{app.position}</span>
+                      <span className="ov-deadline-company">
+                        {item.displayTitle}
+                        <span className={`ov-kind-dot kind-${item.kind}`} aria-hidden="true" />
+                      </span>
+                      <span className="ov-deadline-position">
+                        {application.company} · {whenText(item)}
+                      </span>
                     </span>
-                    <span className="ov-deadline-when">{dueLabel(app.deadline, now)}</span>
+                    <span className={`ov-deadline-when is-${badge.tone}`}>{badge.text}</span>
                   </button>
                 </li>
               )
@@ -465,17 +482,17 @@ function RecentCard({ applications, onOpen }) {
 }
 
 const QUICK_ACTIONS = [
-  { to: '/applications/add', icon: 'plus', title: 'Add application', text: 'Track a new role' },
+  { to: '/applications/add', icon: 'add', title: 'Add application', text: 'Track a new role' },
   { to: '/applications', icon: 'search', title: 'Search', text: 'Find any application' },
   {
-    to: `/applications?sort=${SortOption.DEADLINE}`,
-    icon: 'calendar',
-    title: 'By deadline',
-    text: 'Soonest due first',
+    to: `/applications?sort=${SortOption.NEXT_DATE}`,
+    icon: 'calendar_month',
+    title: 'By key date',
+    text: 'Soonest coming up first',
   },
   {
     to: `/applications?status=${encodeURIComponent(ApplicationStatus.APPLIED)}`,
-    icon: 'clock',
+    icon: 'schedule',
     title: 'Awaiting reply',
     text: 'Still at Applied',
   },
@@ -545,25 +562,9 @@ function FollowUpCard({ applications, now, onOpen }) {
   )
 }
 
-const ICONS = {
-  plus: 'M12 5v14M5 12h14',
-  stack: 'M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 18l9 5 9-5',
-  chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
-  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3',
-  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35',
-  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
-  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-  check: 'M5 12.5l4.5 4.5L19 7.5',
-  'chevron-left': 'M15 6l-6 6 6 6',
-  'chevron-right': 'M9 6l6 6-6 6',
-}
-
+// The shared Material Symbols icon at the Overview's size (see .ov-icon).
 function Icon({ name }) {
-  return (
-    <svg className="ov-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={ICONS[name]} />
-    </svg>
-  )
+  return <SymbolIcon name={name} className="ov-icon" />
 }
 
 export default Overview

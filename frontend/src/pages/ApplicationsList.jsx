@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import Icon from '../components/Icon.jsx'
 import StepTrack from '../components/StepTrack.jsx'
+import UpcomingDot from '../components/UpcomingDot.jsx'
 import { ApplicationStatus, statusSlug } from '../models/Application.js'
 import {
   ALL_STATUSES,
@@ -9,6 +11,7 @@ import {
   countByStatus,
   countWaiting,
   isWaiting,
+  normalizeSort,
   queryApplications,
   sortLabels,
 } from '../services/applicationQuery.js'
@@ -19,11 +22,21 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 // UI layer: the route passes in the applications, what happens on select, and how to
 // change a status from a row (onUpdateStatus resolves to { success, error }).
-// justAdded ({ id, company }) / justDeleted ({ company }) confirm what the student just did;
+// justAdded ({ id, company, warning? }) / justDeleted ({ company }) confirm what the student just did;
 // onDismissAdded clears either one.
 // Search, status, and sort live in the URL (?q=&status=&sort=) so they survive
-// going into an application and coming back.
-function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, justDeleted, onDismissAdded }) {
+// going into an application and coming back. nextDates (Map { id => "2026-12-04" }) feeds
+// the "Next key date" sort; upcoming (Map { id => ApplicationItem[] }) feeds each row's dot.
+function ApplicationsList({
+  applications,
+  nextDates,
+  upcoming,
+  onSelect,
+  onUpdateStatus,
+  justAdded,
+  justDeleted,
+  onDismissAdded,
+}) {
   const [savingId, setSavingId] = useState(null)
   const [rowError, setRowError] = useState(null)
 
@@ -39,13 +52,13 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const status = params.get('status') ?? ALL_STATUSES
-  const sort = params.get('sort') ?? SortOption.NEWEST
+  const sort = normalizeSort(params.get('sort'))
 
   const counts = useMemo(() => countByStatus(applications), [applications])
   const waiting = useMemo(() => countWaiting(applications), [applications])
   const visible = useMemo(
-    () => queryApplications(applications, { search, status, sort }),
-    [applications, search, status, sort],
+    () => queryApplications(applications, { search, status, sort, nextDates }),
+    [applications, search, status, sort, nextDates],
   )
   const filtersActive = search.trim() !== '' || status !== ALL_STATUSES
 
@@ -87,9 +100,10 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
   // "Added …" or "Deleted …", shown once after coming back to the list.
   const notice = (justAdded || justDeleted) && (
     <div className="apps-added" role="status">
-      <CheckIcon />
+      <Icon name="check_circle" size={20} className="apps-added-icon" />
       <span>
         {justAdded ? 'Added' : 'Deleted'} <strong>{(justAdded ?? justDeleted).company}</strong>.
+        {justAdded?.warning && <> {justAdded.warning}</>}
       </span>
       {justAdded && (
         <Link to="/applications/add" className="apps-added-link">
@@ -190,7 +204,7 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
 
       <div className="apps-toolbar">
         <label className="apps-search">
-          <SearchIcon />
+          <Icon name="search" size={20} />
           <span className="visually-hidden">Search applications</span>
           <input
             type="search"
@@ -267,7 +281,10 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
                   onKeyDown={(event) => handleKeyDown(event, app.id)}
                 >
                   <td className="apps-cell-main">
-                    <span className="apps-company">{app.company}</span>
+                    <span className="apps-company">
+                      {app.company}
+                      {upcoming?.has(app.id) && <UpcomingDot company={app.company} items={upcoming.get(app.id)} />}
+                    </span>
                     <span className="apps-position">{app.position}</span>
                   </td>
                   {/* Changing the status here shouldn't open the application. */}
@@ -282,7 +299,7 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
                       <span className={`apps-status tone-${statusSlug(app.status)}`}>
                         {savingId === app.id ? 'Saving…' : app.status}
                       </span>
-                      <ChevronIcon />
+                      <Icon name="keyboard_arrow_down" size={18} className="apps-progress-chevron" />
                       <select
                         className="apps-progress-select"
                         value={app.status}
@@ -317,34 +334,6 @@ function ApplicationsList({ applications, onSelect, onUpdateStatus, justAdded, j
         )}
       </div>
     </section>
-  )
-}
-
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  )
-}
-
-function ChevronIcon() {
-  return (
-    <svg className="apps-progress-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 9l6 6 6-6" />
-    </svg>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg className="apps-added-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
   )
 }
 

@@ -26,7 +26,7 @@ export class ApplicationRepository {
     throw new Error('updateStatus() not implemented')
   }
 
-  // Saves company, position, and deadline; resolves to the updated Application, or null when not found.
+  // Saves company, position, job link, and resume version; resolves to the updated Application, or null when not found.
   async updateDetails(_id, _details) {
     throw new Error('updateDetails() not implemented')
   }

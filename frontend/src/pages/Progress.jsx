@@ -58,7 +58,8 @@ function takeaway(funnel, total, since) {
 
 // UI layer: every number comes from services/progressStats.js; this file lays them out.
 // The range (?range=all|90d|30d) lives in the URL like the list's filters.
-function Progress({ applications, onOpen }) {
+// keyDates: every key date, for the deadline head start in Timing.
+function Progress({ applications, keyDates = [], onOpen }) {
   const [params, setParams] = useSearchParams()
   const range = Object.values(ProgressRange).includes(params.get('range')) ? params.get('range') : ProgressRange.ALL
   // Captured once per visit so every section agrees on what "today" is.
@@ -141,7 +142,7 @@ function Progress({ applications, onOpen }) {
             <ResumeCard applications={scoped} />
             <OutcomesCard applications={scoped} now={now} />
           </div>
-          <RhythmCard applications={scoped} now={now} onOpen={onOpen} />
+          <RhythmCard applications={scoped} keyDates={keyDates} now={now} onOpen={onOpen} />
         </div>
       )}
     </section>
@@ -292,11 +293,11 @@ function OutcomesCard({ applications, now }) {
 }
 
 // Waiting, pace, and timing: three short columns in one panel.
-function RhythmCard({ applications, now, onOpen }) {
+function RhythmCard({ applications, keyDates, now, onOpen }) {
   const waiting = useMemo(() => waitingAges(applications, now), [applications, now])
   const weekly = useMemo(() => pace(applications, now), [applications, now])
   const ages = useMemo(() => openAgesByStage(applications, now), [applications, now])
-  const lead = useMemo(() => deadlineLead(applications), [applications])
+  const lead = useMemo(() => deadlineLead(applications, keyDates), [applications, keyDates])
   const maxBucket = Math.max(1, ...waiting.buckets.map((bucket) => bucket.count))
   const maxWeek = Math.max(1, ...weekly.weeks.map((week) => week.count))
 
@@ -367,7 +368,7 @@ function RhythmCard({ applications, now, onOpen }) {
             <p className="pg-figure-label">median head start before deadlines</p>
           </>
         ) : (
-          <p className="pg-figure-label">Add deadlines to see how early you apply.</p>
+          <p className="pg-figure-label">Add application deadlines as key dates to see how early you apply.</p>
         )}
         <ul className="pg-ages">
           {ages.map((row) => (

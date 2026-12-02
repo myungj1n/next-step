@@ -1,0 +1,166 @@
+/* Glowing dot beside a company on the applications list, plus its tooltip.
+   Tokens come from .layout in index.css. */
+
+.up {
+  display: inline-flex;
+  flex: none;
+}
+
+/* A 24px target around a 9px dot. */
+.up-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: help;
+  --dot: var(--brand);
+}
+
+.up-dot::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 18%, transparent);
+}
+
+.up-dot.is-soon {
+  --dot: #f59e0b;
+}
+
+.up-dot.is-overdue {
+  --dot: var(--status-rejected);
+}
+
+/* Soon and overdue dots pulse; later ones keep a steady soft ring. */
+.up-dot.is-soon::before,
+.up-dot.is-overdue::before {
+  animation: up-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes up-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot) 35%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--dot) 12%, transparent),
+      0 0 10px 2px color-mix(in srgb, var(--dot) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-dot::before {
+    animation: none !important;
+  }
+}
+
+/* ---------- Tooltip ---------- */
+
+.up-tip {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--ink);
+  cursor: default;
+  animation: up-tip-in 120ms ease-out;
+}
+
+@keyframes up-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-tip {
+    animation: none;
+  }
+}
+
+.up-tip-title {
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.up-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.up-tip-row + .up-tip-row {
+  border-top: 1px solid var(--line);
+}
+
+.up-tip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.up-tip-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.up-tip-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.up-tip-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mist);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.up-tip-badge.is-today,
+.up-tip-badge.is-soon {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.up-tip-badge.is-overdue {
+  background: #fef2f2;
+  color: var(--status-rejected);
+}
+
+.up-tip-more {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}

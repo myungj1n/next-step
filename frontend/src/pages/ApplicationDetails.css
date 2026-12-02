@@ -71,6 +71,59 @@
   color: var(--muted);
 }
 
+/* Company name with the "Up next" pill beside it; the pill wraps under the name
+   only when there isn't room. */
+.dt-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+/* The next open key date, beside the company name. Links down to the Key dates card. */
+.dt-upnext {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dt-upnext:hover {
+  border-color: var(--brand);
+}
+
+.dt-upnext svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.dt-upnext-when {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.dt-upnext.is-today .dt-upnext-when,
+.dt-upnext.is-soon .dt-upnext-when {
+  color: #b45309;
+}
+
+.dt-upnext.is-overdue {
+  border-color: #fecaca;
+}
+
+.dt-upnext.is-overdue .dt-upnext-when {
+  color: var(--status-rejected);
+}
+
 .dt-button {
   display: inline-flex;
   align-items: center;
@@ -299,6 +352,55 @@
   cursor: wait;
 }
 
+/* "When is the interview?" after moving to a stage that has a date. */
+.dt-date-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-control);
+  background: var(--brand-soft);
+  color: var(--brand);
+  animation: field-reveal 180ms ease-out;
+}
+
+.dt-date-prompt-text {
+  flex: 1 1 160px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.dt-date-prompt-add {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-control);
+  background: var(--brand);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.dt-date-prompt-add:hover {
+  background: var(--brand-hover);
+}
+
+.dt-date-prompt-dismiss {
+  width: 32px;
+  height: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-date-prompt {
+    animation: none;
+  }
+}
+
 /* ---------- Your next step ---------- */
 
 .dt-next {
@@ -398,31 +500,6 @@
 .dt-fact-sub.is-soon {
   font-weight: 600;
   color: var(--status-interview);
-}
-
-.dt-posting {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  min-height: 40px;
-  margin-top: 5px;
-  padding: 0 14px;
-  border: 1px solid #bfdbfe;
-  border-radius: var(--radius-control);
-  background: var(--brand-soft);
-  font-weight: 600;
-  color: var(--brand);
-  overflow-wrap: anywhere;
-  text-decoration: none;
-}
-
-.dt-posting:hover {
-  border-color: var(--brand);
-}
-
-.dt-posting svg {
-  flex: none;
 }
 
 /* ---------- Messages ---------- */

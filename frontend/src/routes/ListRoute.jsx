@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMyApplications } from '../hooks/useMyApplications.js'
+import { useMyKeyDates } from '../hooks/useMyKeyDates.js'
 import ApplicationsList from '../pages/ApplicationsList.jsx'
+import { nextDatesFrom } from '../services/applicationQuery.js'
 import { applicationService } from '../services/index.js'
+import { upcomingByApplication } from '../services/keyDates.js'
 
 // Loads the logged-in student's applications, handles list → details navigation, and
 // saves status changes made from a row. After adding an application, the add page sends
@@ -18,6 +21,10 @@ function ListRoute() {
     () => loaded?.map((application) => updated[application.id] ?? application) ?? null,
     [loaded, updated],
   )
+  // For the upcoming dot on each row and the "Next key date" sort; the list doesn't wait on it.
+  const { items } = useMyKeyDates()
+  const upcoming = useMemo(() => upcomingByApplication(items), [items])
+  const nextDates = useMemo(() => nextDatesFrom(upcoming), [upcoming])
   const justAdded = location.state?.added ?? null
   const justDeleted = location.state?.deleted ?? null
 
@@ -45,6 +52,8 @@ function ListRoute() {
   return (
     <ApplicationsList
       applications={applications}
+      nextDates={nextDates}
+      upcoming={upcoming}
       justAdded={justAdded}
       justDeleted={justDeleted}
       onDismissAdded={dismissAdded}
