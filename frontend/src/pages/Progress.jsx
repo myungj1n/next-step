@@ -375,11 +375,13 @@ function RhythmCard({ applications, keyDates, now, onOpen }) {
             <li key={row.stage} className={`tone-${statusSlug(row.stage)}`}>
               <span className="pg-ages-dot" aria-hidden="true" />
               <span>{row.stage}</span>
-              <span className="pg-ages-value num">{row.count === 0 ? 'None' : days(row.medianDays)}</span>
+              <span className="pg-ages-value num">{row.count === 0 ? 'None' : `${days(row.medianDays)} ago`}</span>
             </li>
           ))}
         </ul>
-        <p className="pg-note">Median days since added, by current stage.</p>
+        <p className="pg-note">
+          How long ago applications at each stage were added (median). Stage change dates aren't saved yet.
+        </p>
       </div>
     </section>
   )
