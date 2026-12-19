@@ -6,6 +6,7 @@ import { signOut } from '../services/authService.js'
 import { displayNameFor, initialsFor } from '../services/profileService.js'
 import AccountMenu from './AccountMenu.jsx'
 import Icon from './Icon.jsx'
+import LogoMark from './LogoMark.jsx'
 import RemindersPanel from './RemindersPanel.jsx'
 
 // Sidebar items. Reminders live in the bell at the bottom.
@@ -63,7 +64,7 @@ function useToggleShortcut(toggle) {
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      N
+      <LogoMark />
     </span>
   )
 }
