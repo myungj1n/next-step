@@ -56,10 +56,9 @@ const ICONS = [
   'trophy',
   'visibility',
   'visibility_off',
-  'wand_stars',
   'work',
 ]
-const FILLED = ['monitoring', 'notifications', 'settings', 'space_dashboard', 'wand_stars', 'work']
+const FILLED = ['monitoring', 'notifications', 'settings', 'space_dashboard', 'work']
 
 function pathOf(file) {
   const svg = readFileSync(join(source, `${file}.svg`), 'utf8')

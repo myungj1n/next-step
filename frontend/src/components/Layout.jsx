@@ -14,7 +14,6 @@ const navItems = [
   { label: 'Overview', to: '/overview', icon: 'space_dashboard' },
   { label: 'Applications', to: '/applications', icon: 'work' },
   { label: 'Progress', to: '/progress', icon: 'monitoring' },
-  { label: 'AI Advisor', to: '/advisor', icon: 'wand_stars' },
 ]
 
 const COLLAPSED_KEY = 'nextstep.sidebarCollapsed'
