@@ -673,9 +673,14 @@
   color: var(--lp-ink);
 }
 
+/* Outlined words. The font draws letters like "e" and "t" from overlapping shapes, so a
+   bare stroke shows lines inside them. Painting the stroke first and then a fill in the
+   band's background color hides those inner lines (and the inner half of the stroke, so
+   the stroke is twice the visible width). */
 .lp-marquee-item:nth-child(even) {
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--lp-line-strong);
+  color: #fff;
+  -webkit-text-stroke: 3px var(--lp-line-strong);
+  paint-order: stroke fill;
 }
 
 .lp-marquee-dot {
