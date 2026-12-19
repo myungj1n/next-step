@@ -9,7 +9,6 @@ Our project is a web application that helps students organize and track their in
 * **Applications:** add, view, and edit applications, update their status, and attach key dates and links
 * **Progress:** see how your applications move through each stage and how long they spend there
 * **Reminders and settings:** reminder rules and profile preferences
-* **AI Advisor:** search suggestions (LinkedIn, Indeed, Handshake) and tips on follow-ups, resumes, and interviews based on your tracked applications
 
 ## Tech Stack
 

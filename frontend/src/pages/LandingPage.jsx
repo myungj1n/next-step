@@ -48,7 +48,7 @@ const steps = [
 
 const highlights = ['Free to use', 'Private to your account', 'Works on any device']
 
-const roadmap = ['Add Application', 'Progress Summary', 'Reminders', 'AI Advisor']
+const roadmap = ['Add Application', 'Progress Summary', 'Reminders']
 
 const currentYear = new Date().getFullYear()
 
