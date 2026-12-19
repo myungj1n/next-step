@@ -12,7 +12,7 @@ const GAP = 8
 function placeTip(button, rows) {
   const rect = button.getBoundingClientRect()
   const left = Math.min(Math.max(GAP, rect.left - 14), window.innerWidth - TIP_WIDTH - GAP)
-  const estimatedHeight = 52 + rows * 50
+  const estimatedHeight = 52 + rows * 78
   return rect.bottom + GAP + estimatedHeight > window.innerHeight
     ? { left, bottom: window.innerHeight - rect.top + GAP }
     : { left, top: rect.bottom + GAP }
@@ -84,13 +84,11 @@ function UpcomingDot({ company, items }) {
             })
             return (
               <span key={item.id} className="up-tip-row">
-                <span className="up-tip-text">
-                  <span className="up-tip-name">{item.displayTitle}</span>
-                  <span className="up-tip-meta">
-                    {day} · {whenText(item)}
-                  </span>
-                </span>
                 <span className={`up-tip-badge is-${badge.tone}`}>{badge.text}</span>
+                <span className="up-tip-name">{item.displayTitle}</span>
+                <span className="up-tip-meta">
+                  {day} · {whenText(item)}
+                </span>
               </span>
             )
           })}

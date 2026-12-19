@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import SymbolIcon from '../components/Icon.jsx'
+import LogoMark from '../components/LogoMark.jsx'
 import { getSession, signIn, signUp } from '../services/authService.js'
 import './LoginPage.css'
 
@@ -84,7 +85,9 @@ function LoginPage() {
       <aside className="auth-panel" aria-hidden="true">
         <div className="auth-panel-inner">
           <span className="auth-logo auth-logo-light">
-            <span className="auth-logo-mark">N</span>
+            <span className="auth-logo-mark" aria-hidden="true">
+              <LogoMark />
+            </span>
             Next Step
           </span>
 
@@ -126,7 +129,9 @@ function LoginPage() {
       <main className="auth-main">
         <div className="auth-topbar">
           <Link to="/" className="auth-logo auth-logo-mobile">
-            <span className="auth-logo-mark">N</span>
+            <span className="auth-logo-mark" aria-hidden="true">
+              <LogoMark />
+            </span>
             Next Step
           </Link>
           <Link to="/" className="auth-home">
