@@ -62,6 +62,7 @@
 }
 
 .lp-section-title {
+  display: flow-root;
   margin: 0;
   font-size: clamp(2.25rem, 5vw, 4rem);
   font-weight: 800;
@@ -73,6 +74,17 @@
 .lp-section-title em {
   font-style: normal;
   color: var(--lp-blue);
+}
+
+/* SplitText wraps animated headline text in masks that clip at their padding edge. These
+   headlines have tight line heights and letter spacing, so letters reach past their own box;
+   the padding gives them room, and the offset and negative margins keep the layout unchanged.
+   (Vertical margin is only on the bottom: margins of stacked lines collapse, so splitting it
+   between top and bottom would push the lines apart.) */
+.lp-split-mask {
+  top: -0.3em;
+  margin: 0 -0.3em -0.6em;
+  padding: 0.3em;
 }
 
 /* ---------- Status colors (one per stage, matching the app) ---------- */
@@ -1296,7 +1308,7 @@
   }
 
   .lp-preview-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lp-preview-detail,
@@ -1364,6 +1376,10 @@
 }
 
 @media (max-width: 520px) {
+  .lp-preview-text small {
+    white-space: normal;
+  }
+
   .lp-header-actions .lp-btn-ghost {
     display: none;
   }

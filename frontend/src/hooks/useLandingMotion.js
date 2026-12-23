@@ -8,6 +8,12 @@ gsap.registerPlugin(ScrollTrigger, ScrollSmoother, SplitText)
 
 const EASE = 'power3.out'
 
+// Text that rises out of a mask. The class puts .lp-split-mask on each mask, whose padding
+// (see LandingPage.css) keeps it from cutting off descenders and tightly spaced letters.
+// The text starts far enough down to clear that padding too.
+const MASK_CLASS = 'lp-split'
+const MASKED_Y = 140
+
 // All of the landing page's motion: smooth scrolling, the hero intro, scroll reveals, the
 // pinned pipeline, and pointer effects. Nothing runs for visitors who prefer reduced motion,
 // so the page is fully readable without it (every animation starts from the visible state).
@@ -91,11 +97,11 @@ export function useLandingMotion(scope) {
 
 // Headline words rise out of a mask, then the copy, buttons, preview, and chips follow.
 function heroIntro(q) {
-  const split = SplitText.create(q('.lp-hero-title'), { type: 'words', mask: 'words' })
+  const split = SplitText.create(q('.lp-hero-title'), { type: 'words', mask: 'words', wordsClass: MASK_CLASS })
   gsap
     .timeline({ defaults: { ease: EASE } })
     .from(q('.lp-hero-eyebrow'), { y: 16, autoAlpha: 0, duration: 0.6 })
-    .from(split.words, { yPercent: 110, duration: 1, stagger: 0.07 }, '<0.1')
+    .from(split.words, { yPercent: MASKED_Y, duration: 1, stagger: 0.07 }, '<0.1')
     .from([q('.lp-hero-text'), q('.lp-hero-actions')], { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.1 }, '-=0.6')
     .from(q('.lp-stage'), { y: 140, autoAlpha: 0, duration: 1.3, ease: 'expo.out' }, '-=0.7')
     .from(q('.lp-chip'), { scale: 0.6, autoAlpha: 0, duration: 0.7, stagger: 0.12, ease: 'back.out(1.8)' }, '-=0.8')
@@ -183,9 +189,9 @@ function statement(q) {
 // Section titles rise in by line when they reach the viewport.
 function sectionTitles(q) {
   q('.lp-section-title').forEach((title) => {
-    const split = SplitText.create(title, { type: 'lines', mask: 'lines' })
+    const split = SplitText.create(title, { type: 'lines', mask: 'lines', linesClass: MASK_CLASS })
     gsap.from(split.lines, {
-      yPercent: 105,
+      yPercent: MASKED_Y,
       duration: 1,
       stagger: 0.1,
       ease: EASE,
@@ -318,9 +324,9 @@ function closingCta(q) {
       scrollTrigger: { trigger: q('.lp-cta-section')[0], start: 'top 90%', end: 'top 20%', scrub: true },
     },
   )
-  const split = SplitText.create(q('.lp-cta-title'), { type: 'chars', mask: 'chars' })
+  const split = SplitText.create(q('.lp-cta-title'), { type: 'words,chars', mask: 'chars', charsClass: MASK_CLASS })
   gsap.from(split.chars, {
-    yPercent: 110,
+    yPercent: MASKED_Y,
     duration: 0.9,
     stagger: 0.025,
     ease: EASE,
